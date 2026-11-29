@@ -20,26 +20,88 @@ internal val gboardArabicPcFeatureMarkerPatch = resourcePatch(
     }
 }
 
+/**
+ * Root cause of "period key / English symbols on العربية PC":
+ *
+ * Gboard chooses many keyboard pieces with conditions such as
+ * `<if language="ar" variant="arabic|arabic_two|handwriting">` (bottom-row keys, the layout used when
+ * the native period-key setting hides the period, punctuation popups, symbol pages...). Our cloned
+ * variant `arabic_pc_custom` is not listed in those conditions, so whenever Gboard takes such a
+ * branch the PC layout falls through to the generic (Latin) branch: the period key stays visible
+ * and Latin punctuation appears. With the setting off, the default branch happens to look right,
+ * which is why the bug only shows when the period key is hidden.
+ *
+ * The file names of these conditions are obfuscated and change between builds, so a fixed list of
+ * paths is not reliable (that was the v4.8.2 bug). Instead, decode every framework XML, and append
+ * `arabic_pc_custom` to every condition variant list that contains the stock `arabic` variant, so the
+ * PC layout always follows exactly the same branches as stock Arabic. IME declarations
+ * (`<keyboard_group variant=...>` and `<ime><include variant=...>`) are never touched, otherwise the
+ * stock Arabic layout would be declared twice.
+ */
 private fun ResourcePatchContext.addArabicPcVariantToKeymappingConditionXmls() {
-    for (xmlPath in ARABIC_KEYMAPPING_CONDITION_XML_PATHS) {
+    val candidatePaths = runCatching {
+        // Obfuscated builds keep framework XMLs directly under res/ (res/KaT.xml); non-obfuscated
+        // builds keep them under res/xml/. Values files are never conditions.
+        decode("res/*.xml", "res/xml*/*.xml")
+    }.getOrDefault(emptyList())
+        .filter { it.endsWith(".xml") && !it.startsWith("res/values") }
+        .ifEmpty { ARABIC_KEYMAPPING_CONDITION_XML_PATHS }
+
+    var patchedFiles = 0
+    var patchedConditions = 0
+    for (xmlPath in candidatePaths) {
         runCatching {
+            val file = this[xmlPath]
+            if (!file.isFile) return@runCatching
+            if (!ARABIC_VARIANT_TOKEN_REGEX.containsMatchIn(file.readText(Charsets.UTF_8))) {
+                return@runCatching
+            }
+
+            var changedHere = 0
             document(xmlPath).use { doc ->
                 val allElements = doc.getElementsByTagName("*")
                 for (i in 0 until allElements.length) {
                     val el = allElements.item(i) as? Element ?: continue
-                    val variantAttr = el.getAttribute("variant")
-                    if (variantAttr.isNullOrEmpty() || variantAttr.contains(ARABIC_PC_VARIANT_ID)) {
-                        continue
-                    }
-                    val tokens = variantAttr.split('|')
-                    if ("arabic" in tokens) {
-                        el.setAttribute("variant", "$variantAttr|$ARABIC_PC_VARIANT_ID")
-                    }
+                    if (el.isImeVariantDeclaration()) continue
+                    if (!el.hasAttribute("variant")) continue
+                    val updated = appendArabicPcVariant(el.getAttribute("variant")) ?: continue
+                    el.setAttribute("variant", updated)
+                    changedHere++
                 }
+            }
+            if (changedHere > 0) {
+                patchedFiles++
+                patchedConditions += changedHere
             }
         }
     }
+    LOGGER.info(
+        "Arabic PC: added $ARABIC_PC_VARIANT_ID to $patchedConditions variant conditions " +
+            "in $patchedFiles of ${candidatePaths.size} XML files",
+    )
 }
+
+/** `<keyboard_group variant=...>`, `<ime><include variant=...>` or any element with a variant label. */
+private fun Element.isImeVariantDeclaration(): Boolean {
+    if (hasAttribute("variant_label") || hasAttribute("variant_name_mandatory")) return true
+    val ownName = localName ?: tagName
+    if (ownName == "keyboard_group") return true
+    val parentName = (parentNode as? Element)?.let { it.localName ?: it.tagName }
+    return ownName == "include" && parentName == "ime"
+}
+
+/** Returns the new value, or null when nothing needs to change. */
+internal fun appendArabicPcVariant(value: String?): String? {
+    if (value.isNullOrBlank()) return null
+    val tokens = value.split('|').map { it.trim() }
+    if (ARABIC_PC_VARIANT_ID in tokens) return null
+    if ("arabic" !in tokens) return null
+    return "$value|$ARABIC_PC_VARIANT_ID"
+}
+
+private val ARABIC_VARIANT_TOKEN_REGEX = Regex("""variant="(?:[^"]*\|)?arabic(?:\|[^"]*)?"""")
+
+private val LOGGER = java.util.logging.Logger.getLogger("GboardArabicPc")
 
 private fun ResourcePatchContext.addArabicPcVariantString() {
     document(STRINGS_XML_PATH).use { doc ->
@@ -113,8 +175,7 @@ private val ARABIC_IME_XML_PATHS = listOf(
     "res/xKx.xml",
 )
 
-// Shared Gboard keymapping/popup condition XMLs that match variant="arabic" or
-// variant="arabic|arabic_two..." (punctuation popup on period key, comma key, top number row, etc.)
+// Fallback only, used when the res/ scan above cannot list files.
 private val ARABIC_KEYMAPPING_CONDITION_XML_PATHS = listOf(
     "res/KaT.xml",
     "res/-7f.xml",
