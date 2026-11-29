@@ -236,7 +236,7 @@ public final class GboardArabicPcRuntime {
 
             if (settings.directNumpad) {
                 String primaryLabel = handles.extractPrimaryLabel(current);
-                if (!isNumpadToSymbolsSwitchLabel(primaryLabel)) {
+                if (!isNumpadToSymbolsSwitchLabel(primaryLabel) && isFirstChildInRow(view)) {
                     current = handles.rewriteSwitchKeyboardToDigit(current);
                 }
             }
@@ -318,14 +318,24 @@ public final class GboardArabicPcRuntime {
         if (label == null || label.isEmpty()) {
             return false;
         }
-        String trimmed = label.trim();
-        return trimmed.contains("!?#")
-                || trimmed.contains("؟!#")
-                || trimmed.contains("#?!")
-                || trimmed.contains("=\\<")
-                || trimmed.contains("~\\<")
-                || trimmed.contains("#+=")
-                || trimmed.contains("!#1");
+        for (int i = 0; i < label.length(); i++) {
+            char ch = label.charAt(i);
+            if (ch == '#' || ch == '!' || ch == '=' || ch == '<' || ch == '~' || ch == '\\') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isFirstChildInRow(View view) {
+        if (view == null) {
+            return false;
+        }
+        ViewParent parent = view.getParent();
+        if (parent instanceof ViewGroup group) {
+            return group.indexOfChild(view) == 0;
+        }
+        return true;
     }
 
     static String convertSingleDigit(String text, String numeralMode) {
