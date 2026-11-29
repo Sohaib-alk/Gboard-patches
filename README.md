@@ -64,7 +64,7 @@ Row 4:         ئ   ء   ؤ   ر   لا  ى   ة   و   ز   ظ   ⌫
 
 ---
 
-## المميزات الأخرى المحفوظة من المشروع الأصلي / Upstream Features
+## المميزات الأخرى المحفوظة من المشروع الأصلي / Included Patches
 
 يحافظ هذا المستودع على جميع الباتشات الموجودة في `jasonwu1994/Gboard-patches` دون حذف أي ميزة:
 
@@ -75,7 +75,7 @@ Row 4:         ئ   ء   ؤ   ر   لا  ى   ة   و   ز   ظ   ⌫
 - **Web Clipboard & FTP Server**: مزامنة الحافظة والصور والملفات مع الكمبيوتر عبر نفس الشبكة المحلية (LAN).
 - **Custom Theme & Frosted Glass**: استيراد ثيمات Rboard المخصصة وتفعيل تأثير الزجاج الضبابي (Android 12+).
 - **Floating Web Search**: فتح نافذة بحث ويب عائمة مباشرة من داخل الكيبورد.
-- **Toolbar Editing Buttons & Long-Press Shortcuts**: أزرار تحرير النص (تحديد الكل، نسخ، قص، لصق، تراجع، أسهم، Home/End، Forward Delete) واختصارات الضغط المطوّل.
+- **Toolbar Editing Buttons & Long-Press Shortcuts**: أزرار تحرير النص واختصارات الضغط المطوّل.
 - **Swipeable Custom Top Row**: سحب الصف العلوي أفقياً لإظهار اختصارات نصوص أو سكربتات JavaScript مخصصة.
 - **Simple Calculator**: آلة حاسبة فورية داخل شريط الاقتراحات لأي عملية حسابية تكتبها.
 - **Incognito Mode Toggle**: زر سريع لتفعيل وضع التصفح الخفي في الشريط العلوي.
@@ -83,9 +83,42 @@ Row 4:         ئ   ء   ؤ   ر   لا  ى   ة   و   ز   ظ   ⌫
 - **Swipe Down to Dismiss & Shift + Backspace Forward Delete**.
 - **G Logo on Spacebar & Rounded Keyboard Panel**: تخصيص شعار المسافة وتدوير زوايا لوحة الكيبورد.
 - **Backup & Restore**: نسخ احتياطي واستعادة كاملة لإعدادات الباتشات وبيانات Gboard.
-- **Gboard Feature Unlocks**: AI Writing Tools، OCR / Scan Text، Advanced Voice Typing، Grammar Checker، Smart Compose، Split Keyboard، Cursor Trackpad Mode، Keypress Vibration Intensity، Key Shape Selection، Developer Options، Package Rename (لتثبيت النسخة بجانب Gboard الرسمي).
+- **Gboard Feature Unlocks**: AI Writing Tools، Advanced Voice Typing، Grammar Checker، Smart Compose، Split Keyboard، Cursor Trackpad Mode، Keypress Vibration Intensity، Key Shape Selection، Developer Options، Package Rename.
+
+<details>
+  <summary><code>Long-Press Editing Shortcuts</code></summary>
+
+  Add Select all, Undo, Copy, Cut, Paste, and Redo long-press shortcuts to English QWERTY and Zhuyin.
+</details>
+
+<details>
+  <summary><code>Latin Globe Key Ignore Interval</code></summary>
+
+  Add an independent English globe key ignore interval override for post-typing language-switch delay.
+</details>
+
+<details>
+  <summary><code>Enable OCR / Scan Text</code></summary>
+
+  Enable the OCR / Scan Text feature with Latin, Chinese, Japanese, Korean, and Devanagari recognition backends.
+</details>
+
+<details>
+  <summary><code>Use Bluetooth Microphone</code></summary>
+
+  Enables the <code>Voice typing &gt; Use Bluetooth microphone</code> setting and its related rollout gate.
+</details>
 
 </details>
+
+---
+
+## Install
+
+Add this repository as a Morphe source:
+
+- [Open in Morphe](https://morphe.software/add-source?github=Sohaib-alk/Gboard-patches)
+- Or manually add `https://github.com/Sohaib-alk/Gboard-patches`
 
 ---
 
