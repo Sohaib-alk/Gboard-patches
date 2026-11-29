@@ -234,14 +234,9 @@ public final class GboardArabicPcRuntime {
             String viewEntryName = safeResourceEntryName(view);
             Object current = metadata;
 
-            if (settings.directNumpad && VIEW_NAME_SWITCH_TO_SYMBOL.equals(viewEntryName)) {
-                Integer pressKeycode = handles.extractPressKeycode(current);
-                String pressPayload = handles.extractPressPayload(current);
+            if (settings.directNumpad) {
                 String primaryLabel = handles.extractPrimaryLabel(current);
-                if (pressKeycode != null
-                        && pressKeycode.intValue() == GboardArabicPcRuntimeSupport.SWITCH_KEYBOARD_KEYCODE
-                        && "symbol".equals(pressPayload)
-                        && isAlphabetToNumbersSwitchLabel(primaryLabel)) {
+                if (isAlphabetToNumbersSwitchLabel(primaryLabel)) {
                     current = handles.rewriteSwitchKeyboardToDigit(current);
                 }
             }

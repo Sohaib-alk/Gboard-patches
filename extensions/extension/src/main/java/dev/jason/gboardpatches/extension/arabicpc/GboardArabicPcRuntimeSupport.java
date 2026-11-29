@@ -60,6 +60,7 @@ final class GboardArabicPcRuntimeSupport {
         final Field actionTypeField;
         final Field actionEntriesField;
         final Field entryKeycodeField;
+        final Field entryIntentionField;
         final Field entryPayloadField;
         final Constructor<?> entryConstructor;
         final Method keyboardTypeFactory;
@@ -114,6 +115,7 @@ final class GboardArabicPcRuntimeSupport {
             actionTypeField = field(actionDefClass, "e");
             actionEntriesField = field(actionDefClass, "f");
             entryKeycodeField = field(actionEntryClass, "c");
+            entryIntentionField = field(actionEntryClass, "d");
             entryPayloadField = field(actionEntryClass, "e");
             entryConstructor = constructor(
                     actionEntryClass, int.class, intentionClass, Object.class, int.class);
@@ -202,34 +204,70 @@ final class GboardArabicPcRuntimeSupport {
         }
 
         Object rewriteSwitchKeyboardToDigit(Object metadata) throws Throwable {
-            Object press = findExactAction(metadata, pressActionType);
-            if (press == null) {
+            if (metadata == null) {
+                return null;
+            }
+            Object rawActions = actionDefsField.get(metadata);
+            if (!(rawActions instanceof List<?> actions) || actions.isEmpty()) {
                 return metadata;
             }
-            Object[] entries = extractEntries(press);
-            if (entries.length == 0) {
+            Object longPressType = enumValue(
+                    pressActionType.getClass(), "LONG_PRESS");
+            Object metadataBuilder = null;
+            boolean modified = false;
+
+            for (Object action : actions) {
+                if (action == null) {
+                    continue;
+                }
+                Object actionType = actionTypeField.get(action);
+                if (longPressType.equals(actionType)) {
+                    continue;
+                }
+                Object[] entries = extractEntries(action);
+                if (entries.length == 0 || entries[0] == null) {
+                    continue;
+                }
+                Object firstEntry = entries[0];
+                String payloadStr = entryPayloadString(firstEntry);
+                if (!"symbol".equals(payloadStr)) {
+                    continue;
+                }
+                int keycode = entryKeycodeField.getInt(firstEntry);
+                Object intention = entryIntentionField.get(firstEntry);
+                Object originalPayload = entryPayloadField.get(firstEntry);
+                Object newPayload;
+                if (originalPayload instanceof CharSequence) {
+                    newPayload = "digit";
+                } else {
+                    newPayload = keyboardTypeFactory.invoke(null, "digit");
+                    if (newPayload == null) {
+                        newPayload = "digit";
+                    }
+                }
+
+                Object actionBuilder = actionBuilderConstructor.newInstance();
+                copyActionMethod.invoke(actionBuilder, action);
+                actionBuilderTypeField.set(actionBuilder, actionType);
+                Object updatedEntries = Array.newInstance(actionEntryClass, entries.length);
+                System.arraycopy(entries, 0, updatedEntries, 0, entries.length);
+                Array.set(updatedEntries, 0, entryConstructor.newInstance(
+                        keycode, intention, newPayload, Integer.MAX_VALUE));
+                setActionEntriesMethod.invoke(actionBuilder, updatedEntries);
+                Object patchedAction = buildActionMethod.invoke(actionBuilder);
+                if (patchedAction != null) {
+                    if (metadataBuilder == null) {
+                        metadataBuilder = metadataBuilderConstructor.newInstance();
+                        copyMetadataMethod.invoke(metadataBuilder, metadata);
+                    }
+                    putActionMethod.invoke(metadataBuilder, patchedAction);
+                    modified = true;
+                }
+            }
+
+            if (!modified || metadataBuilder == null) {
                 return metadata;
             }
-            Object digitType = keyboardTypeFactory.invoke(null, "digit");
-            if (digitType == null) {
-                return metadata;
-            }
-            Object actionBuilder = actionBuilderConstructor.newInstance();
-            copyActionMethod.invoke(actionBuilder, press);
-            actionBuilderTypeField.set(actionBuilder, pressActionType);
-            Object updatedEntries = Array.newInstance(
-                    entryConstructor.getDeclaringClass(), entries.length);
-            System.arraycopy(entries, 0, updatedEntries, 0, entries.length);
-            Array.set(updatedEntries, 0, entryConstructor.newInstance(
-                    SWITCH_KEYBOARD_KEYCODE, null, digitType, Integer.MAX_VALUE));
-            setActionEntriesMethod.invoke(actionBuilder, updatedEntries);
-            Object patchedPress = buildActionMethod.invoke(actionBuilder);
-            if (patchedPress == null) {
-                return metadata;
-            }
-            Object metadataBuilder = metadataBuilderConstructor.newInstance();
-            copyMetadataMethod.invoke(metadataBuilder, metadata);
-            putActionMethod.invoke(metadataBuilder, patchedPress);
             Object patched = buildMetadataMethod.invoke(metadataBuilder);
             return patched != null ? patched : metadata;
         }
