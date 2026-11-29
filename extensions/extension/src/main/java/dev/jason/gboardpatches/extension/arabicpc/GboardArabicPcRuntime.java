@@ -52,13 +52,9 @@ public final class GboardArabicPcRuntime {
 
     private static final String TAG_INJECTED_THAL = "gboard-patches:arabic-pc-key-thal";
     private static final String TAG_INJECTED_DAL = "gboard-patches:arabic-pc-key-dal";
-    private static final String TAG_INJECTED_YEH_HAMZA = "gboard-patches:arabic-pc-key-yeh-hamza";
-    private static final String TAG_INJECTED_LAM_ALEF = "gboard-patches:arabic-pc-key-lam-alef";
     private static final String[] ALL_INJECTED_TAGS = new String[] {
             TAG_INJECTED_THAL,
-            TAG_INJECTED_DAL,
-            TAG_INJECTED_YEH_HAMZA,
-            TAG_INJECTED_LAM_ALEF
+            TAG_INJECTED_DAL
     };
     private static final String TAG_SPACE_ARROW_LEFT = "gboard-patches:arabic-pc-space-arrow-left";
     private static final String TAG_SPACE_ARROW_RIGHT = "gboard-patches:arabic-pc-space-arrow-right";
@@ -548,55 +544,10 @@ public final class GboardArabicPcRuntime {
             }
         }
 
-        // Ensure Row 4 matches Image 1 (ئ ء ؤ ر لا ى ة و ز ظ ⌫) and fills 100% width centered
+        // Keep Row 4 stock keys (without injecting ئ or لا) and center/fill 100% width cleanly
         if (bottomAlphaRow != null) {
-            ensureBottomArabicPcRowKeys(bottomAlphaRow, handles);
+            normalizeRowWeightSum(bottomAlphaRow);
         }
-    }
-
-    private static void ensureBottomArabicPcRowKeys(
-            LinearLayout row,
-            GboardArabicPcRuntimeSupport.ReflectionHandles handles) throws Throwable {
-        View sampleKey = findFirstRealSoftKeyChild(row);
-        if (sampleKey == null) {
-            return;
-        }
-
-        boolean hasYehHamza = false;
-        boolean hasLamAlef = false;
-        int rehIndex = -1;
-        for (int i = 0; i < row.getChildCount(); i++) {
-            View child = row.getChildAt(i);
-            if (!isSoftKeyView(child) || child.getVisibility() != View.VISIBLE) {
-                continue;
-            }
-            Object metadata = handles.softKeyMetadataField.get(child);
-            String text = handles.extractPressPayload(metadata);
-            if (text == null) {
-                text = handles.extractPrimaryLabel(metadata);
-            }
-            if ("ئ".equals(text)) {
-                hasYehHamza = true;
-            } else if ("لا".equals(text)) {
-                hasLamAlef = true;
-            } else if ("ر".equals(text)) {
-                rehIndex = i;
-            }
-        }
-
-        if (!hasYehHamza) {
-            ensureInjectedKeyInRow(row, sampleKey, 0, "ئ", "ي", TAG_INJECTED_YEH_HAMZA);
-            if (rehIndex >= 0) {
-                rehIndex++;
-            }
-        }
-
-        if (!hasLamAlef && rehIndex >= 0) {
-            int insertIndex = Math.min(rehIndex + 1, row.getChildCount());
-            ensureInjectedKeyInRow(row, sampleKey, insertIndex, "لا", "لأ", TAG_INJECTED_LAM_ALEF);
-        }
-
-        normalizeRowWeightSum(row);
     }
 
     private static void restoreArabicPcLayoutForKeyboard(View softKeyView) {
