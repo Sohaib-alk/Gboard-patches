@@ -236,7 +236,7 @@ public final class GboardArabicPcRuntime {
 
             if (settings.directNumpad) {
                 String primaryLabel = handles.extractPrimaryLabel(current);
-                if (isAlphabetToNumbersSwitchLabel(primaryLabel)) {
+                if (!isNumpadToSymbolsSwitchLabel(primaryLabel)) {
                     current = handles.rewriteSwitchKeyboardToDigit(current);
                 }
             }
@@ -314,17 +314,18 @@ public final class GboardArabicPcRuntime {
         }
     }
 
-    static boolean isAlphabetToNumbersSwitchLabel(String label) {
+    static boolean isNumpadToSymbolsSwitchLabel(String label) {
         if (label == null || label.isEmpty()) {
             return false;
         }
         String trimmed = label.trim();
-        if (trimmed.contains("!?#") || trimmed.contains("=\\<") || trimmed.contains("~\\<")) {
-            return false;
-        }
-        return trimmed.contains("123")
-                || trimmed.contains("٣٢١")
-                || trimmed.contains("١٢٣");
+        return trimmed.contains("!?#")
+                || trimmed.contains("؟!#")
+                || trimmed.contains("#?!")
+                || trimmed.contains("=\\<")
+                || trimmed.contains("~\\<")
+                || trimmed.contains("#+=")
+                || trimmed.contains("!#1");
     }
 
     static String convertSingleDigit(String text, String numeralMode) {

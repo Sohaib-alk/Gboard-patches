@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-29T08:39:04",
-  "description": "### 🐛 Bug Fixes (v4.6.2)\n\n* **Arabic PC Layout & Input:** fixed ?123 / ؟٣٢١ direct 3-row numpad (digit) switching by rewriting all non-long-press actions (including DOWN and PRESS) and preserving the exact original payload type (String or KeyboardType), while keeping !?# on the numpad pointing to symbol.\n",
-  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.6.2/patches-4.6.2.mpp",
+  "created_at": "2026-11-29T08:53:23",
+  "description": "### 🐛 Bug Fixes (v4.6.3)\n\n* **Arabic PC Layout & Input:** fixed direct 3-row numpad (digit) switching on Arabic (؟٣٢١) and all other languages by rewriting any symbol-switch key except the numpad !?# / =\\< symbols key.\n",
+  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.6.3/patches-4.6.3.mpp",
   "signature_download_url": "",
-  "version": "4.6.2"
+  "version": "4.6.3"
 }
