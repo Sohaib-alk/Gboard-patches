@@ -268,10 +268,6 @@ public final class GboardArabicPcRuntime {
                 }
             }
 
-            if (settings.spacebarLanguageSwipe && VIEW_NAME_SPACE.equals(viewEntryName)) {
-                current = handles.addSpacebarLanguageSwipeActions(current);
-            }
-
             if (current != null && current != metadata) {
                 GboardTopRowSwipeRuntime.inheritPatchedMetadataForPatchInterop(metadata, current);
                 return current;
@@ -295,13 +291,26 @@ public final class GboardArabicPcRuntime {
                     ? null
                     : GboardArabicPcRuntimeSupport.reflectionHandles(classLoader);
 
-            // 1. Optional: Hide language switch (globe) key (works on ANY layout)
-            boolean isGlobeKey = isGlobeSoftKey(viewEntryName, softKeyView, handles);
-            if (isGlobeKey) {
-                if (settings != null && settings.hideGlobeKey) {
-                    hideViewAndCollapseWeight(softKeyView);
-                } else {
-                    restoreHiddenView(softKeyView);
+            // 1. Protect spacebar from ever being hidden, and hide/restore globe key cleanly
+            if (VIEW_NAME_SPACE.equals(viewEntryName)) {
+                restoreHiddenView(softKeyView);
+                if (softKeyView.getVisibility() != View.VISIBLE) {
+                    softKeyView.setVisibility(View.VISIBLE);
+                }
+            } else {
+                boolean isGlobeKey = isGlobeSoftKey(viewEntryName);
+                if (isGlobeKey) {
+                    if (settings != null && settings.hideGlobeKey) {
+                        hideViewAndCollapseWeight(softKeyView);
+                        if (softKeyView.getParent() instanceof LinearLayout parentRow) {
+                            normalizeRowWeightSum(parentRow);
+                        }
+                    } else {
+                        restoreHiddenView(softKeyView);
+                        if (softKeyView.getParent() instanceof LinearLayout parentRow) {
+                            normalizeRowWeightSum(parentRow);
+                        }
+                    }
                 }
             }
 
@@ -536,25 +545,9 @@ public final class GboardArabicPcRuntime {
                 && relY >= 0f && relY <= target.getHeight();
     }
 
-    private static boolean isGlobeSoftKey(
-            String viewEntryName,
-            View softKeyView,
-            GboardArabicPcRuntimeSupport.ReflectionHandles handles) {
-        if (VIEW_NAME_SWITCH_TO_NEXT_LANGUAGE.equals(viewEntryName)
-                || VIEW_NAME_QWERTY_GLOBE.equals(viewEntryName)) {
-            return true;
-        }
-        if (handles == null) {
-            return false;
-        }
-        try {
-            Object metadata = handles.softKeyMetadataField.get(softKeyView);
-            Integer code = handles.extractPressKeycode(metadata);
-            return code != null
-                    && code.intValue() == GboardArabicPcRuntimeSupport.SWITCH_TO_NEXT_LANGUAGE_KEYCODE;
-        } catch (Throwable ignored) {
-            return false;
-        }
+    private static boolean isGlobeSoftKey(String viewEntryName) {
+        return VIEW_NAME_SWITCH_TO_NEXT_LANGUAGE.equals(viewEntryName)
+                || VIEW_NAME_QWERTY_GLOBE.equals(viewEntryName);
     }
 
     private static boolean isArabicPcLayoutActive(

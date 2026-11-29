@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-29T09:53:28",
-  "description": "### 🐛 Bug Fixes (v4.7.2)\n\n* **Arabic PC Layout & Input:** fixed ?123 / ؟٣٢١ so it **always** opens the 3-row large numpad (digit) regardless of whether you previously opened symbols or numpad (no longer relies on Gboard's last-opened sub-keyboard memory), while !؟# / !?# always opens symbols.\n",
-  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.7.2/patches-4.7.2.mpp",
+  "created_at": "2026-11-29T09:59:31",
+  "description": "### 🐛 Bug Fixes (v4.7.3)\n\n* **Arabic PC Layout & Input:** fixed spacebar disappearing when enabling Spacebar Swipe or Hide Globe Key by removing unnecessary SoftKeyDef mutation on key_pos_space (swipe is already handled natively in touch interception), restricting globe hiding strictly to globe view IDs, and protecting key_pos_space visibility on view rebind.\n",
+  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.7.3/patches-4.7.3.mpp",
   "signature_download_url": "",
-  "version": "4.7.2"
+  "version": "4.7.3"
 }
