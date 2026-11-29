@@ -94,6 +94,16 @@ internal enum class GboardSoftKeyFamilyFeature(
             RuntimeCallId.ZHUYIN_BOTTOM_ROW_WEIGHT_RUNTIME_AFTER_SOFT_KEY_BOUND,
         ),
     ),
+    ARABIC_PC(
+        beforeOrder = 750,
+        afterOrder = 350,
+        beforeRuntimeCalls = listOf(
+            RuntimeCallId.ARABIC_PC_RUNTIME_BEFORE_SOFT_KEY_BOUND,
+        ),
+        afterRuntimeCalls = listOf(
+            RuntimeCallId.ARABIC_PC_RUNTIME_AFTER_SOFT_KEY_BOUND,
+        ),
+    ),
     ;
 
     val runtimeCalls: List<RuntimeCallId>
@@ -339,6 +349,7 @@ internal fun GboardSoftKeyFamilyFeature.beforeDelegate(): String = when (this) {
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
     GboardSoftKeyFamilyFeature.ZHUYIN_SLIDE,
     GboardSoftKeyFamilyFeature.CUSTOM_SYMBOLS,
+    GboardSoftKeyFamilyFeature.ARABIC_PC,
     -> metadataTransformDelegate(beforeRuntimeCalls.single(), "p0, p1")
     GboardSoftKeyFamilyFeature.LONG_PRESS_QUICK_ACTIONS ->
         metadataTransformDelegate(beforeRuntimeCalls.single(), "p1, p0")
@@ -359,6 +370,7 @@ internal fun GboardSoftKeyFamilyFeature.afterDelegate(): String = when (this) {
         emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0, p1")
     GboardSoftKeyFamilyFeature.TOP_ROW_SWIPE,
     GboardSoftKeyFamilyFeature.ZHUYIN_BOTTOM_ROW,
+    GboardSoftKeyFamilyFeature.ARABIC_PC,
     GboardSoftKeyFamilyFeature.ZHUYIN_TOGGLE,
     -> emitSoftKeyRuntimeCall(afterRuntimeCalls.single(), "p0")
     else -> error("$this has no after-stock contribution")

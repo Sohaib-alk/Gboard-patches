@@ -3,6 +3,8 @@ package dev.jason.gboardpatches.patches.gboard.registry
 import app.morphe.patcher.patch.Patch
 import app.morphe.patcher.patch.ResourcePatchBuilder
 import dev.jason.gboardpatches.patches.gboard.features.accesspointsmenu.gboardAccessPointsMenu1853Patch
+import dev.jason.gboardpatches.patches.gboard.features.arabicpc.gboardArabicPcLifecyclePatch
+import dev.jason.gboardpatches.patches.gboard.features.arabicpc.gboardArabicPcSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.accesspointsmenu.gboardAccessPointsMenuFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.cursortrackpad.gboardCursorTrackpadFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.cursortrackpad.gboardCursorTrackpadPreferencePatch
@@ -186,6 +188,14 @@ internal object GboardContributionWiring {
             },
             unit("zhuyin_slide_input.pointer") {
                 arrayOf(gboardZhuyinSlidePointerAnchorPatch)
+            },
+        ),
+        "arabic_pc_layout" to listOf(
+            unit("arabic_pc_layout.before_bind", "arabic_pc_layout.after_bind") {
+                arrayOf(gboardArabicPcSoftKeyPatch)
+            },
+            unit("arabic_pc_layout.lifecycle") {
+                arrayOf(gboardArabicPcLifecyclePatch)
             },
         ),
     )

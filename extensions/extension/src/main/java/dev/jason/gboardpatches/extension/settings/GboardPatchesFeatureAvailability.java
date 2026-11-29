@@ -39,6 +39,8 @@ public final class GboardPatchesFeatureAvailability {
             "dev.jason.gboardpatches.feature.english_uppercase_toggle";
     public static final String FEATURE_ZHUYIN_BOTTOM_ROW_WEIGHT =
             "dev.jason.gboardpatches.feature.zhuyin_bottom_row_weight";
+    public static final String FEATURE_ARABIC_PC_LAYOUT =
+            "dev.jason.gboardpatches.feature.arabic_pc_layout";
     public static final String FEATURE_AI_WRITING_TOOLS =
             "dev.jason.gboardpatches.feature.ai_writing_tools";
     public static final String FEATURE_TOP_ROW_SWIPE =

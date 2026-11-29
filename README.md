@@ -1,14 +1,14 @@
 <h1 align="center">Gboard Patches</h1>
 
 <p align="center">
-  Morphe patches for Gboard with a mix of global improvements and Taiwan-focused enhancements.
+  Morphe patches for Gboard with Arabic PC Layout &amp; Input enhancements, plus all global and Taiwan-focused improvements from upstream <code>jasonwu1994/Gboard-patches</code>.
 </p>
 
 <p align="center">
-  <a href="https://github.com/jasonwu1994/Gboard-patches/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/jasonwu1994/Gboard-patches?display_name=tag&label=Release&style=for-the-badge"></a>
-  <a href="https://github.com/jasonwu1994/Gboard-patches"><img alt="Total downloads" src="https://img.shields.io/github/downloads/jasonwu1994/Gboard-patches/total?label=Downloads&style=for-the-badge"></a>
-  <a href="https://morphe.software/add-source?github=jasonwu1994/Gboard-patches"><img alt="Add to Morphe" src="https://img.shields.io/badge/Morphe-Add%20Source-00A8FF?style=for-the-badge"></a>
-  <a href="https://github.com/jasonwu1994/Gboard-patches"><img alt="GitHub stars" src="https://img.shields.io/github/stars/jasonwu1994/Gboard-patches?style=social"></a>
+  <a href="https://github.com/Sohaib-alk/Gboard-patches/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Sohaib-alk/Gboard-patches?display_name=tag&label=Release&style=for-the-badge"></a>
+  <a href="https://github.com/Sohaib-alk/Gboard-patches"><img alt="Total downloads" src="https://img.shields.io/github/downloads/Sohaib-alk/Gboard-patches/total?label=Downloads&style=for-the-badge"></a>
+  <a href="https://morphe.software/add-source?github=Sohaib-alk/Gboard-patches"><img alt="Add to Morphe" src="https://img.shields.io/badge/Morphe-Add%20Source-00A8FF?style=for-the-badge"></a>
+  <a href="https://github.com/Sohaib-alk/Gboard-patches"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Sohaib-alk/Gboard-patches?style=social"></a>
 </p>
 
 <p align="center">
@@ -24,6 +24,17 @@ Gboard Patches is a public Morphe source for a curated set of Gboard enhancement
 ### Project-Built Features
 
 Features designed and built by this project rather than simply unlocking an existing Gboard flag.
+
+<details open>
+  <summary><code>Arabic PC Layout &amp; Input</code></summary>
+
+  Arabic Saudi PC keyboard enhancements (all individually toggleable in **Patches → Keyboard Layout → Arabic PC Layout &amp; Input**):
+  - **Arabic PC Layout (Pinned Top Row)**: Pins the top number row with `ذ` on the left and `د` on the right (`ذ 1 2 3 4 5 6 7 8 9 0 د`) and arranges Arabic rows in clean 11-key PC order (`ض ص ث ق ف غ ع ه خ ح ج` / `ش س ي ب ل ا ت ن م ك ط` / `ئ ء ؤ ر لا ى ة و ز ظ ⌫`).
+  - **Spacebar Language Swipe**: Swipe left or right on the spacebar to switch between enabled languages, with subtle `< >` indicators.
+  - **Hide Language Switch (Globe) Key**: Removes the globe key from the bottom row and expands the spacebar.
+  - **Direct 3-Row Numpad**: Tapping `?123` / `؟٣٢١` opens the 3-row large number pad directly; tapping `!?#` opens the symbols keyboard.
+  - **Arabic / English Numerals Toggle**: Switch between English (`0–9`), Arabic (`٠–٩`), or system default numerals on the number row and numpad.
+</details>
 
 <details>
   <summary><code>Dictionaries &amp; Predictions</code></summary>
@@ -322,8 +333,8 @@ Features tailored to Traditional Chinese and Zhuyin input workflows.
 
 Add this repository as a Morphe source:
 
-- [Open in Morphe](https://morphe.software/add-source?github=jasonwu1994/Gboard-patches)
-- Or manually add `https://github.com/jasonwu1994/Gboard-patches`
+- [Open in Morphe](https://morphe.software/add-source?github=Sohaib-alk/Gboard-patches)
+- Or manually add `https://github.com/Sohaib-alk/Gboard-patches`
 
 ## Build
 

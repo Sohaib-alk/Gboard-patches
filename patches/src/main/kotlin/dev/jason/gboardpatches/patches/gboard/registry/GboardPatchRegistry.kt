@@ -99,6 +99,7 @@ import dev.jason.gboardpatches.patches.gboard.shared.accesspoint.gboardAccessPoi
 import dev.jason.gboardpatches.patches.gboard.shared.generated.GboardTargetAdmission
 import dev.jason.gboardpatches.patches.gboard.features.zhuyinbottomrow.gboardZhuyinBottomRowWeightFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.gboard.features.zhuyinbottomrow.gboardZhuyinBottomRowWeightSoftKeyPatch
+import dev.jason.gboardpatches.patches.gboard.features.arabicpc.gboardArabicPcFeatureMarkerPatch
 import dev.jason.gboardpatches.patches.shared.Constants.COMPATIBILITY_GBOARD
 import dev.jason.gboardpatches.patches.shared.Constants.GBOARD_DEFAULT_PATCHED_PACKAGE_NAME
 import dev.jason.gboardpatches.patches.shared.Constants.GBOARD_PACKAGE_NAME
@@ -846,6 +847,21 @@ val gboardZhuyinBottomRowWeightPatch = gboardPublicResourcePatch(
 }
 
 @Suppress("unused")
+val gboardArabicPcLayoutPatch = gboardPublicResourcePatch(
+    featureId = "arabic_pc_layout",
+    name = "Arabic PC Layout & Input",
+    description = "تخطيط عربي للكمبيوتر (ذ 1-0 د مثبت بالأعلى)، سحب المسافة لتغيير اللغة، إخفاء زر اللغة، لوحة أرقام 3 صفوف مباشرة، والتبديل بين الأرقام العربية والإنجليزية.\nArabic Saudi PC layout (pinned ذ + 1-0 + د), spacebar language swipe, hide globe key, direct 3-row numpad, and Arabic/English numerals toggle.",
+    default = true
+) {
+    compatibleWith(COMPATIBILITY_GBOARD)
+
+    dependsOn(
+        gboardPatchesSettingsPatch,
+        gboardArabicPcFeatureMarkerPatch,
+    )
+}
+
+@Suppress("unused")
 val gboardPackageRenamePatch = gboardPublicResourcePatch(
     featureId = "package_rename",
     name = "Package Rename",
@@ -962,6 +978,7 @@ object GboardPublishedPatchCatalog {
         gboardSettingsHomepagePatch,
         gboardLatinGlobeKeyIgnoreIntervalPatch,
         gboardZhuyinBottomRowWeightPatch,
+        gboardArabicPcLayoutPatch,
         gboardPackageRenamePatch,
         gboardSignatureBypassPatch,
     ).filterTo(linkedSetOf()) { patch -> patch.name != null }

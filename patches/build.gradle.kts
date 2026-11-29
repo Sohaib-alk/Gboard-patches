@@ -194,11 +194,11 @@ val generateGboardVersionBindings = tasks.register<GenerateTargetBindingsTask>(
 patches {
     about {
         name = "Gboard Patches"
-        description = "Morphe patches for Gboard."
-        source = "https://github.com/jasonwu1994/gboard-patches"
-        author = "Jason Wu"
-        contact = "https://github.com/jasonwu1994/gboard-patches/issues"
-        website = "https://github.com/jasonwu1994/gboard-patches"
+        description = "Morphe patches for Gboard (with Arabic PC Layout & Input enhancements)."
+        source = "https://github.com/Sohaib-alk/Gboard-patches"
+        author = "Jason Wu & Sohaib-alk"
+        contact = "https://github.com/Sohaib-alk/Gboard-patches/issues"
+        website = "https://github.com/Sohaib-alk/Gboard-patches"
         license = "GPLv3"
     }
 }

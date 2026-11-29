@@ -170,6 +170,10 @@ internal enum class RuntimeCallId(internal val encodedAbi: String) {
     ZHUYIN_TRADITIONAL_SIMPLIFIED_TOGGLE_RUNTIME_MAYBE_TOGGLE("Ldev/jason/gboardpatches/extension/zhuyintoggle/GboardZhuyinTraditionalSimplifiedToggleRuntime;->maybeToggle(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z"),
     ZHUYIN_TRADITIONAL_SIMPLIFIED_TOGGLE_RUNTIME_PATCH_INCOMING_SOFT_KEY_METADATA("Ldev/jason/gboardpatches/extension/zhuyintoggle/GboardZhuyinTraditionalSimplifiedToggleRuntime;->patchIncomingSoftKeyMetadata(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
     ZHUYIN_TRADITIONAL_SIMPLIFIED_TOGGLE_RUNTIME_PATCH_POPUP_ACTION("Ldev/jason/gboardpatches/extension/zhuyintoggle/GboardZhuyinTraditionalSimplifiedToggleRuntime;->patchPopupAction(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
+    ARABIC_PC_RUNTIME_BEFORE_SOFT_KEY_BOUND("Ldev/jason/gboardpatches/extension/arabicpc/GboardArabicPcRuntime;->beforeSoftKeyBound(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"),
+    ARABIC_PC_RUNTIME_AFTER_SOFT_KEY_BOUND("Ldev/jason/gboardpatches/extension/arabicpc/GboardArabicPcRuntime;->afterSoftKeyBound(Ljava/lang/Object;)V"),
+    ARABIC_PC_RUNTIME_ON_INPUT_VIEW_STARTED("Ldev/jason/gboardpatches/extension/arabicpc/GboardArabicPcRuntime;->onInputViewStarted(Ljava/lang/Object;)V"),
+    ARABIC_PC_RUNTIME_ON_INPUT_VIEW_ENDED("Ldev/jason/gboardpatches/extension/arabicpc/GboardArabicPcRuntime;->onInputViewEnded()V"),
 }
 
 internal data class RuntimeAbi(

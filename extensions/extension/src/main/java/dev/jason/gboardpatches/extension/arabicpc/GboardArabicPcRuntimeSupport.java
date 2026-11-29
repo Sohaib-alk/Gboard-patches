@@ -1,0 +1,341 @@
+package dev.jason.gboardpatches.extension.arabicpc;
+
+import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+final class GboardArabicPcRuntimeSupport {
+    private static final String SOFT_KEY_VIEW_CLASS =
+            "com.google.android.libraries.inputmethod.widgets.SoftKeyView";
+    private static final String ACTION_SET_CLASS =
+            "com.google.android.libraries.inputmethod.metadata.SoftKeyDef";
+    private static final String ACTION_DEF_CLASS =
+            "com.google.android.libraries.inputmethod.metadata.ActionDef";
+    private static final String ACTION_TYPE_CLASS = "qae";
+    private static final String ACTION_ENTRY_CLASS = "qbc";
+    private static final String ACTION_BUILDER_CLASS = "qaf";
+    private static final String METADATA_BUILDER_CLASS = "qcv";
+    private static final String INTENTION_CLASS = "qbb";
+    private static final String KEYBOARD_TYPE_CLASS = "qch";
+    private static final String KEYBOARD_TYPE_FACTORY_CLASS = "qaz";
+
+    static final int SWITCH_KEYBOARD_KEYCODE = -0x2714;
+    static final int SWITCH_TO_NEXT_LANGUAGE_KEYCODE = -0x271b;
+    static final int PLAIN_TEXT_KEYCODE = -10009;
+    static final int SPACE_KEYCODE = 62;
+
+    private static final Map<ClassLoader, ReflectionHandles> HANDLES_BY_CLASS_LOADER =
+            new WeakHashMap<>();
+
+    private GboardArabicPcRuntimeSupport() {
+    }
+
+    static ReflectionHandles reflectionHandles(ClassLoader classLoader) throws Throwable {
+        synchronized (HANDLES_BY_CLASS_LOADER) {
+            ReflectionHandles cached = HANDLES_BY_CLASS_LOADER.get(classLoader);
+            if (cached != null) {
+                return cached;
+            }
+            ReflectionHandles created = new ReflectionHandles(classLoader);
+            HANDLES_BY_CLASS_LOADER.put(classLoader, created);
+            return created;
+        }
+    }
+
+    static final class ReflectionHandles {
+        final Field softKeyMetadataField;
+        final Field actionDefsField;
+        final Field keyLabelsField;
+        final Field keyLabelIdsField;
+        final Method exactActionLookupMethod;
+        final Field actionTypeField;
+        final Field actionEntriesField;
+        final Field entryKeycodeField;
+        final Field entryPayloadField;
+        final Constructor<?> entryConstructor;
+        final Method keyboardTypeFactory;
+        final Field keyboardTypeNameField;
+        final Constructor<?> actionBuilderConstructor;
+        final Field actionBuilderTypeField;
+        final Method setActionEntriesMethod;
+        final Method setSingleActionMethod;
+        final Method setPopupLabelsMethod;
+        final Method copyActionMethod;
+        final Method buildActionMethod;
+        final Constructor<?> metadataBuilderConstructor;
+        final Method putActionMethod;
+        final Method setKeyLabelTextsMethod;
+        final Method copyMetadataMethod;
+        final Method buildMetadataMethod;
+        final Object commitIntention;
+        final Object pressActionType;
+        final Object slideLeftActionType;
+        final Object slideRightActionType;
+
+        ReflectionHandles(ClassLoader classLoader) throws Throwable {
+            Class<?> softKeyViewClass = resolve(classLoader, SOFT_KEY_VIEW_CLASS);
+            Class<?> actionSetClass = resolve(classLoader, ACTION_SET_CLASS);
+            Class<?> actionTypeClass = resolve(classLoader, ACTION_TYPE_CLASS);
+            Class<?> actionDefClass = resolve(classLoader, ACTION_DEF_CLASS);
+            Class<?> actionEntryClass = resolve(classLoader, ACTION_ENTRY_CLASS);
+            Class<?> actionBuilderClass = resolve(classLoader, ACTION_BUILDER_CLASS);
+            Class<?> metadataBuilderClass = resolve(classLoader, METADATA_BUILDER_CLASS);
+            Class<?> intentionClass = resolve(classLoader, INTENTION_CLASS);
+            Class<?> keyboardTypeClass = resolve(classLoader, KEYBOARD_TYPE_CLASS);
+
+            softKeyMetadataField = field(softKeyViewClass, "e");
+            actionDefsField = field(actionSetClass, "h");
+            keyLabelsField = field(actionSetClass, "i");
+            keyLabelIdsField = field(actionSetClass, "j");
+            exactActionLookupMethod = method(actionSetClass, "g", actionTypeClass);
+            actionTypeField = field(actionDefClass, "e");
+            actionEntriesField = field(actionDefClass, "f");
+            entryKeycodeField = field(actionEntryClass, "c");
+            entryPayloadField = field(actionEntryClass, "e");
+            entryConstructor = constructor(
+                    actionEntryClass, int.class, intentionClass, Object.class, int.class);
+            keyboardTypeFactory = method(
+                    resolve(classLoader, KEYBOARD_TYPE_FACTORY_CLASS), "ag", Object.class);
+            keyboardTypeNameField = field(keyboardTypeClass, "m");
+            actionBuilderConstructor = constructor(actionBuilderClass);
+            actionBuilderTypeField = field(actionBuilderClass, "a");
+            setActionEntriesMethod = method(actionBuilderClass, "n",
+                    Array.newInstance(actionEntryClass, 0).getClass());
+            setSingleActionMethod = method(
+                    actionBuilderClass, "s", int.class, intentionClass, Object.class);
+            setPopupLabelsMethod = method(actionBuilderClass, "t", String[].class);
+            copyActionMethod = method(actionBuilderClass, "i", actionDefClass);
+            buildActionMethod = method(actionBuilderClass, "c");
+            metadataBuilderConstructor = constructor(metadataBuilderClass);
+            putActionMethod = method(metadataBuilderClass, "t", actionDefClass);
+            setKeyLabelTextsMethod = method(
+                    metadataBuilderClass, "w", int[].class, List.class);
+            copyMetadataMethod = method(metadataBuilderClass, "k", actionSetClass);
+            buildMetadataMethod = method(metadataBuilderClass, "b");
+
+            commitIntention = enumValue(intentionClass, "COMMIT");
+            pressActionType = enumValue(actionTypeClass, "PRESS");
+            slideLeftActionType = enumValue(actionTypeClass, "SLIDE_LEFT");
+            slideRightActionType = enumValue(actionTypeClass, "SLIDE_RIGHT");
+        }
+
+        Object findExactAction(Object metadata, Object actionType) throws Throwable {
+            if (metadata == null || actionType == null) {
+                return null;
+            }
+            return exactActionLookupMethod.invoke(metadata, actionType);
+        }
+
+        Object[] extractEntries(Object action) throws IllegalAccessException {
+            Object value = action == null ? null : actionEntriesField.get(action);
+            return value instanceof List<?> items ? items.toArray() : new Object[0];
+        }
+
+        Integer entryKeycode(Object entry) throws IllegalAccessException {
+            return entry == null ? null : Integer.valueOf(entryKeycodeField.getInt(entry));
+        }
+
+        String entryPayloadString(Object entry) throws IllegalAccessException {
+            if (entry == null) {
+                return null;
+            }
+            Object payload = entryPayloadField.get(entry);
+            if (payload instanceof CharSequence sequence) {
+                return sequence.toString();
+            }
+            if (payload != null && keyboardTypeNameField.getDeclaringClass().isInstance(payload)) {
+                Object name = keyboardTypeNameField.get(payload);
+                return name instanceof String str ? str : null;
+            }
+            return null;
+        }
+
+        Integer extractPressKeycode(Object metadata) throws Throwable {
+            Object press = findExactAction(metadata, pressActionType);
+            Object[] entries = extractEntries(press);
+            return entries.length == 0 ? null : entryKeycode(entries[0]);
+        }
+
+        String extractPressPayload(Object metadata) throws Throwable {
+            Object press = findExactAction(metadata, pressActionType);
+            Object[] entries = extractEntries(press);
+            return entries.length == 0 ? null : entryPayloadString(entries[0]);
+        }
+
+        String extractPrimaryLabel(Object metadata) throws IllegalAccessException {
+            Object value = metadata == null ? null : keyLabelsField.get(metadata);
+            if (!(value instanceof List<?> labels)) {
+                return null;
+            }
+            for (Object label : labels) {
+                if (label != null) {
+                    String text = label.toString().trim();
+                    if (!text.isEmpty()) {
+                        return text;
+                    }
+                }
+            }
+            return null;
+        }
+
+        Object rewriteSwitchKeyboardToDigit(Object metadata) throws Throwable {
+            Object press = findExactAction(metadata, pressActionType);
+            if (press == null) {
+                return metadata;
+            }
+            Object[] entries = extractEntries(press);
+            if (entries.length == 0) {
+                return metadata;
+            }
+            Object digitType = keyboardTypeFactory.invoke(null, "digit");
+            if (digitType == null) {
+                return metadata;
+            }
+            Object actionBuilder = actionBuilderConstructor.newInstance();
+            copyActionMethod.invoke(actionBuilder, press);
+            actionBuilderTypeField.set(actionBuilder, pressActionType);
+            Object updatedEntries = Array.newInstance(
+                    entryConstructor.getDeclaringClass(), entries.length);
+            System.arraycopy(entries, 0, updatedEntries, 0, entries.length);
+            Array.set(updatedEntries, 0, entryConstructor.newInstance(
+                    SWITCH_KEYBOARD_KEYCODE, null, digitType, Integer.MAX_VALUE));
+            setActionEntriesMethod.invoke(actionBuilder, updatedEntries);
+            Object patchedPress = buildActionMethod.invoke(actionBuilder);
+            if (patchedPress == null) {
+                return metadata;
+            }
+            Object metadataBuilder = metadataBuilderConstructor.newInstance();
+            copyMetadataMethod.invoke(metadataBuilder, metadata);
+            putActionMethod.invoke(metadataBuilder, patchedPress);
+            Object patched = buildMetadataMethod.invoke(metadataBuilder);
+            return patched != null ? patched : metadata;
+        }
+
+        Object rewriteDigitMetadata(Object metadata, String newDigit) throws Throwable {
+            Object press = findExactAction(metadata, pressActionType);
+            if (press == null || newDigit == null || newDigit.isEmpty()) {
+                return metadata;
+            }
+            Object[] entries = extractEntries(press);
+            if (entries.length == 0) {
+                return metadata;
+            }
+            Integer keycode = entryKeycode(entries[0]);
+            int effectiveKeycode = keycode != null ? keycode.intValue() : PLAIN_TEXT_KEYCODE;
+
+            Object actionBuilder = actionBuilderConstructor.newInstance();
+            copyActionMethod.invoke(actionBuilder, press);
+            actionBuilderTypeField.set(actionBuilder, pressActionType);
+            setSingleActionMethod.invoke(
+                    actionBuilder, effectiveKeycode, commitIntention, newDigit);
+            setPopupLabelsMethod.invoke(actionBuilder, (Object) new String[] { newDigit });
+            Object patchedPress = buildActionMethod.invoke(actionBuilder);
+            if (patchedPress == null) {
+                return metadata;
+            }
+
+            Object metadataBuilder = metadataBuilderConstructor.newInstance();
+            copyMetadataMethod.invoke(metadataBuilder, metadata);
+            putActionMethod.invoke(metadataBuilder, patchedPress);
+
+            Object labelIdsObj = keyLabelIdsField.get(metadata);
+            Object labelsObj = keyLabelsField.get(metadata);
+            if (labelIdsObj instanceof int[] labelIds && labelsObj instanceof List<?> oldLabels
+                    && labelIds.length > 0 && labelIds.length == oldLabels.size()) {
+                List<CharSequence> newLabels = new ArrayList<>(oldLabels.size());
+                boolean replacedPrimary = false;
+                for (Object item : oldLabels) {
+                    String text = item == null ? "" : item.toString();
+                    if (!replacedPrimary && !text.trim().isEmpty()) {
+                        newLabels.add(newDigit);
+                        replacedPrimary = true;
+                    } else {
+                        newLabels.add(item instanceof CharSequence cs ? cs : text);
+                    }
+                }
+                if (replacedPrimary) {
+                    setKeyLabelTextsMethod.invoke(metadataBuilder, labelIds, newLabels);
+                }
+            }
+
+            Object patched = buildMetadataMethod.invoke(metadataBuilder);
+            return patched != null ? patched : metadata;
+        }
+
+        Object addSpacebarLanguageSwipeActions(Object metadata) throws Throwable {
+            if (metadata == null) {
+                return null;
+            }
+            Object existingLeft = findExactAction(metadata, slideLeftActionType);
+            Object existingRight = findExactAction(metadata, slideRightActionType);
+            if (isSwitchLanguageAction(existingLeft) && isSwitchLanguageAction(existingRight)) {
+                return metadata;
+            }
+
+            Object leftAction = buildSwitchLanguageAction(slideLeftActionType);
+            Object rightAction = buildSwitchLanguageAction(slideRightActionType);
+            if (leftAction == null || rightAction == null) {
+                return metadata;
+            }
+
+            Object metadataBuilder = metadataBuilderConstructor.newInstance();
+            copyMetadataMethod.invoke(metadataBuilder, metadata);
+            putActionMethod.invoke(metadataBuilder, leftAction);
+            putActionMethod.invoke(metadataBuilder, rightAction);
+            Object patched = buildMetadataMethod.invoke(metadataBuilder);
+            return patched != null ? patched : metadata;
+        }
+
+        private boolean isSwitchLanguageAction(Object action) throws IllegalAccessException {
+            Object[] entries = extractEntries(action);
+            if (entries.length == 0) {
+                return false;
+            }
+            Integer code = entryKeycode(entries[0]);
+            return code != null && code.intValue() == SWITCH_TO_NEXT_LANGUAGE_KEYCODE;
+        }
+
+        private Object buildSwitchLanguageAction(Object actionType) throws Throwable {
+            Object actionBuilder = actionBuilderConstructor.newInstance();
+            actionBuilderTypeField.set(actionBuilder, actionType);
+            setSingleActionMethod.invoke(
+                    actionBuilder, SWITCH_TO_NEXT_LANGUAGE_KEYCODE, null, null);
+            return buildActionMethod.invoke(actionBuilder);
+        }
+    }
+
+    private static Class<?> resolve(ClassLoader classLoader, String name)
+            throws ClassNotFoundException {
+        return Class.forName(name, false, classLoader);
+    }
+
+    private static Method method(Class<?> owner, String name, Class<?>... parameterTypes)
+            throws NoSuchMethodException {
+        Method method = owner.getDeclaredMethod(name, parameterTypes);
+        method.setAccessible(true);
+        return method;
+    }
+
+    private static Field field(Class<?> owner, String name) throws NoSuchFieldException {
+        Field field = owner.getDeclaredField(name);
+        field.setAccessible(true);
+        return field;
+    }
+
+    private static Constructor<?> constructor(Class<?> owner, Class<?>... parameterTypes)
+            throws NoSuchMethodException {
+        Constructor<?> constructor = owner.getDeclaredConstructor(parameterTypes);
+        constructor.setAccessible(true);
+        return constructor;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static Object enumValue(Class<?> enumClass, String name) {
+        return Enum.valueOf((Class<? extends Enum>) enumClass.asSubclass(Enum.class), name);
+    }
+}
