@@ -1,5 +1,6 @@
 package dev.jason.gboardpatches.patches.gboard.features.arabicpc
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -37,11 +38,19 @@ internal val gboardArabicPcLifecyclePatch = bytecodePatch(
     dependsOn(gboardPatchesExtensionCarrierPatch)
 
     execute {
-        findMutableMethodOrThrow(ARABIC_PC_ON_START_INPUT_VIEW)
-            .applyVoidExitLifecycleDelegate(
+        val startInputView = findMutableMethodOrThrow(ARABIC_PC_ON_START_INPUT_VIEW)
+        // Hook at entry so activeImeRef is populated BEFORE Gboard binds SoftKeyViews inside onStartInputView
+        startInputView.addInstructions(
+            0,
+            RuntimeCallEmitter.invoke(
                 RuntimeCallId.ARABIC_PC_RUNTIME_ON_INPUT_VIEW_STARTED,
                 "p0 .. p0",
-            )
+            ),
+        )
+        startInputView.applyVoidExitLifecycleDelegate(
+            RuntimeCallId.ARABIC_PC_RUNTIME_ON_INPUT_VIEW_STARTED,
+            "p0 .. p0",
+        )
         findMutableMethodOrThrow(ARABIC_PC_ON_WINDOW_HIDDEN)
             .applyVoidExitLifecycleDelegate(
                 RuntimeCallId.ARABIC_PC_RUNTIME_ON_INPUT_VIEW_ENDED,

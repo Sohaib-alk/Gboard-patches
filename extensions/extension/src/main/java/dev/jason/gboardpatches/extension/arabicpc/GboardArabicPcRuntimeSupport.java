@@ -94,9 +94,9 @@ final class GboardArabicPcRuntimeSupport {
         final Field eventEntriesField;
         final Field imeDelegateField;
         final Method imeDelegateGetImeDefMethod;
-        final Field imeDefFieldC;
-        final Field imeDefFieldD;
-        final Field imeDefFieldE;
+        final List<Field> imeDefStringFields;
+        final Field imeDefKeyboardGroupField;
+        final List<Field> keyboardGroupStringFields;
 
         ReflectionHandles(ClassLoader classLoader) throws Throwable {
             Class<?> softKeyViewClass = resolve(classLoader, SOFT_KEY_VIEW_CLASS);
@@ -118,9 +118,10 @@ final class GboardArabicPcRuntimeSupport {
                     this.eventClass, actionEntryClass);
             this.imeDelegateField = field(imeClass, "H");
             Class<?> imeDefClass = resolve(classLoader, IME_DEF_CLASS);
-            this.imeDefFieldC = field(imeDefClass, "c");
-            this.imeDefFieldD = field(imeDefClass, "d");
-            this.imeDefFieldE = field(imeDefClass, "e");
+            this.imeDefStringFields = collectStringFields(imeDefClass);
+            this.imeDefKeyboardGroupField = field(imeDefClass, "h");
+            this.keyboardGroupStringFields = collectStringFields(
+                    this.imeDefKeyboardGroupField.getType());
             Method getImeDef = null;
             for (Method m : this.imeDelegateField.getType().getDeclaredMethods()) {
                 if (m.getParameterCount() == 0 && m.getReturnType() == imeDefClass) {
@@ -405,9 +406,20 @@ final class GboardArabicPcRuntimeSupport {
                 if (imeDef == null) {
                     return false;
                 }
-                return targetVariant.equals(imeDefFieldC.get(imeDef))
-                        || targetVariant.equals(imeDefFieldD.get(imeDef))
-                        || targetVariant.equals(imeDefFieldE.get(imeDef));
+                for (Field f : imeDefStringFields) {
+                    if (targetVariant.equals(f.get(imeDef))) {
+                        return true;
+                    }
+                }
+                Object group = imeDefKeyboardGroupField.get(imeDef);
+                if (group != null) {
+                    for (Field f : keyboardGroupStringFields) {
+                        if (targetVariant.equals(f.get(group))) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
             } catch (Throwable ignored) {
                 return false;
             }
@@ -473,6 +485,20 @@ final class GboardArabicPcRuntimeSupport {
             }
         }
         return null;
+    }
+
+    private static List<Field> collectStringFields(Class<?> owner) {
+        List<Field> fields = new ArrayList<>();
+        if (owner == null) {
+            return fields;
+        }
+        for (Field f : owner.getDeclaredFields()) {
+            if (!Modifier.isStatic(f.getModifiers()) && f.getType() == String.class) {
+                f.setAccessible(true);
+                fields.add(f);
+            }
+        }
+        return fields;
     }
 
     private static Class<?> resolve(ClassLoader classLoader, String name)

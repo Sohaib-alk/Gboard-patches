@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-29T10:57:06",
-  "description": "### 🐛 Bug Fixes (v4.7.6)\n\n* **Arabic PC Layout & Input:** fixed العربية PC variant detection by reading Gboard's active ImeDef (Lphr.H -> ImeDef) and InputMethodSubtype directly (fixing pinned ذ/د top row and لا/ئ/ؤ/ء Row 4 toggles).\n* **Arabic PC Layout & Input:** added live keyboard rebinding on onStartInputView and immediately on any setting change, so all changes apply instantly without switching languages or restarting Gboard.\n",
-  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.7.6/patches-4.7.6.mpp",
+  "created_at": "2026-11-29T11:08:42",
+  "description": "### 🐛 Bug Fixes (v4.7.7)\n\n* **Arabic PC Layout & Input:** fixed العربية PC (\u0007rabic_pc_custom) variant detection by scanning all String fields of ImeDef and KeyboardGroupDef (\u000bariant is stored in ImeDef.o / KeyboardGroupDef, not c/d/e) and hooking onStartInputView at entry so \u0007ctiveImeRef is always set before keys bind.\n",
+  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.7.7/patches-4.7.7.mpp",
   "signature_download_url": "",
-  "version": "4.7.6"
+  "version": "4.7.7"
 }
