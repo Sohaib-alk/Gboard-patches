@@ -7,6 +7,7 @@ import dev.jason.gboardpatches.patches.gboard.features.accessibilitylayout.gboar
 import dev.jason.gboardpatches.patches.gboard.features.accesspointcount.gboardAccessPointCountFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.accesspointsmenu.gboardAccessPointsMenuFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.addsymbols.gboardZhuyinCustomSymbolsEntryPatch
+import dev.jason.gboardpatches.patches.gboard.features.arabicpc.gboardArabicPcSoftKeyPatch
 import dev.jason.gboardpatches.patches.gboard.features.advancedvoice.gboardAdvancedVoiceFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.bluetoothmicrophone.gboardBluetoothMicrophoneFlagValuePatch
 import dev.jason.gboardpatches.patches.gboard.features.clipboardcontentlimit.gboardClipboardContentLimitFlagValuePatch
@@ -419,9 +420,9 @@ class GboardPortProductCatalogContractTest {
         val byFeatureId = features().associateBy { feature -> feature["feature_id"].asString }
         val registrations = GboardPublishedPatchCatalog.morpheRegistrations
 
-        assertEquals(8, SOFT_KEY_FEATURE_CONTRACTS.size)
+        assertEquals(9, SOFT_KEY_FEATURE_CONTRACTS.size)
         assertEquals(
-            11,
+            13,
             features().sumOf { feature ->
                 feature.getAsJsonArray("contributions").count { contribution ->
                     contribution.asJsonObject["anchor_family_id"].asString == "soft_key_bind"
@@ -674,6 +675,7 @@ class GboardPortProductCatalogContractTest {
             "add_gboard_signature_bypass" to "version-sensitive",
             "advanced_voice_typing" to "version-sensitive",
             "ai_writing_tools" to "version-sensitive",
+            "arabic_pc_layout" to "version-sensitive",
             "backup_restore" to "version-sensitive",
             "change_emoji_size" to "version-sensitive",
             "clipboard_custom_character_limit" to "version-sensitive",
@@ -864,6 +866,13 @@ class GboardPortProductCatalogContractTest {
             ),
         )
         val SOFT_KEY_FEATURE_CONTRACTS = listOf(
+            SoftKeyFeatureContract(
+                "arabic_pc_layout",
+                GboardSoftKeyFamilyFeature.ARABIC_PC,
+                gboardArabicPcSoftKeyPatch,
+                "gboardArabicPcSoftKeyPatch",
+                FEATURE_ROOT + "arabicpc/GboardArabicPcSoftKeyPatch.kt",
+            ),
             SoftKeyFeatureContract(
                 "custom_symbols",
                 GboardSoftKeyFamilyFeature.CUSTOM_SYMBOLS,
