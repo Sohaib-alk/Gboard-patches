@@ -1,5 +1,5 @@
 {
-  "version": "4.5.0",
+  "version": "4.6.0",
   "patches": [
     {
       "name": "AI Writing Tools",
@@ -40,6 +40,18 @@
     {
       "name": "Advanced Voice Typing",
       "description": "啟用進階語音輸入（包含自動標點功能），並另外為不支援進階語音輸入的繁體中文語音啟用自動標點\nEnable Advanced Voice Typing with automatic punctuation, and separately enable automatic punctuation for Traditional Chinese voice typing, which does not support Advanced Voice Typing.",
+      "use": true,
+      "dependencies": [],
+      "compatiblePackages": {
+        "com.google.android.inputmethod.latin": [
+          "18.5.4.993608717-release-arm64-v8a"
+        ]
+      },
+      "options": []
+    },
+    {
+      "name": "Arabic PC Layout & Input",
+      "description": "تخطيط عربي للكمبيوتر (ذ 1-0 د مثبت بالأعلى)، سحب المسافة لتغيير اللغة، إخفاء زر اللغة، لوحة أرقام 3 صفوف مباشرة، والتبديل بين الأرقام العربية والإنجليزية.\nArabic Saudi PC layout (pinned ذ + 1-0 + د), spacebar language swipe, hide globe key, direct 3-row numpad, and Arabic/English numerals toggle.",
       "use": true,
       "dependencies": [],
       "compatiblePackages": {
