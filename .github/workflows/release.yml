@@ -1,10 +1,18 @@
 name: Release from tag
 
+# Morphe reads patches-bundle.json, CHANGELOG.md and patches-list.json from main. They are
+# published here, after the .mpp is attached to the GitHub release, so Morphe never sees a
+# version whose download does not exist yet ("Metadata N/A"). Do not edit them by hand: write
+# the notes of the next release in RELEASE_NOTES.md, bump gradle.properties, then push a tag.
+
 on:
-  workflow_dispatch:
   push:
     tags:
       - 'v*'
+
+concurrency:
+  group: release-metadata
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -31,66 +39,81 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Resolve version and release notes
+        id: metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if [[ "$tag" != v* ]]; then
+            echo "::error::Release tag must start with 'v'."
+            exit 1
+          fi
+          version="${tag#v}"
+          actual="$(sed -nE 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*([^#[:space:]]+).*/\1/p' gradle.properties | head -n1)"
+          if [[ "$actual" != "$version" ]]; then
+            echo "::error::Tag version '$version' does not match gradle.properties version '$actual'."
+            exit 1
+          fi
+          python3 .github/scripts/release_metadata.py notes "$version" > "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Build
         env:
           GITHUB_ACTOR: ${{ github.repository_owner }}
           GITHUB_TOKEN: ${{ secrets.MORPHE_PACKAGES_TOKEN || github.token }}
         run: ./gradlew :patches:buildAndroid generatePatchesList
 
-      - name: Validate synced release metadata
-        id: metadata
-        shell: pwsh
-        env:
-          REPO_SLUG: ${{ github.repository }}
+      - name: Check built bundle
+        shell: bash
         run: |
-          $tag = $env:GITHUB_REF_NAME
-          if (-not $tag.StartsWith("v")) {
-              throw "Release tag must start with 'v'."
-          }
-
-          $expectedVersion = $tag.Substring(1)
-          $gradleText = Get-Content -LiteralPath "gradle.properties" -Raw
-          $match = [regex]::Match($gradleText, '(?m)^\s*version\s*=\s*([^\r\n#]+?)\s*$')
-          if (-not $match.Success) {
-              throw "Unable to resolve version from gradle.properties."
-          }
-
-          $actualVersion = $match.Groups[1].Value.Trim()
-          if ($actualVersion -ne $expectedVersion) {
-              throw "Tag version '$expectedVersion' does not match gradle.properties version '$actualVersion'."
-          }
-
-          $bundle = Get-Content -LiteralPath "patches-bundle.json" -Raw | ConvertFrom-Json
-          if ([string]$bundle.version -ne $actualVersion) {
-              throw "patches-bundle.json version '$($bundle.version)' does not match '$actualVersion'."
-          }
-
-          $expectedDownloadUrl = "https://github.com/$($env:REPO_SLUG)/releases/download/$tag/patches-$actualVersion.mpp"
-
-          if ([string]$bundle.download_url -ne $expectedDownloadUrl) {
-              throw "patches-bundle.json download_url does not match expected public release URL."
-          }
-          if (-not [string]::IsNullOrEmpty([string]$bundle.signature_download_url)) {
-              throw "patches-bundle.json signature_download_url must be empty for the public repo."
-          }
-
-          "version=$actualVersion" >> $env:GITHUB_OUTPUT
-
-      - name: Prepare release notes
-        shell: pwsh
-        run: |
-          $bundle = Get-Content -LiteralPath "patches-bundle.json" -Raw | ConvertFrom-Json
-          $notes = [string]$bundle.description
-          if ([string]::IsNullOrWhiteSpace($notes)) {
-              $notes = "Public mirror release for $env:GITHUB_REF_NAME."
-          }
-          Set-Content -LiteralPath "release-notes.md" -Value $notes -Encoding utf8
+          set -euo pipefail
+          test -s "patches/build/libs/patches-${{ steps.metadata.outputs.version }}.mpp"
+          test -s patches-list.json
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
-          body_path: release-notes.md
+          name: ${{ github.ref_name }}
+          body_path: ${{ runner.temp }}/release-notes.md
           prerelease: ${{ contains(github.ref_name, '-dev.') }}
+          make_latest: ${{ !contains(github.ref_name, '-dev.') }}
+          fail_on_unmatched_files: true
           files: |
             patches/build/libs/patches-${{ steps.metadata.outputs.version }}.mpp
+
+      - name: Publish Morphe metadata to main
+        if: ${{ !contains(github.ref_name, '-dev.') }}
+        shell: bash
+        env:
+          VERSION: ${{ steps.metadata.outputs.version }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          meta_dir="$RUNNER_TEMP/main-metadata"
+          git fetch origin main
+          git worktree add --detach "$meta_dir" origin/main
+
+          python3 .github/scripts/release_metadata.py publish \
+            "$VERSION" "$REPO_SLUG" "$RUNNER_TEMP/release-notes.md" "$PWD/patches-list.json" "$meta_dir"
+
+          cd "$meta_dir"
+          git add patches-bundle.json patches-list.json CHANGELOG.md
+          if git diff --cached --quiet; then
+            echo "Metadata already up to date."
+            exit 0
+          fi
+          git commit -m "chore(release): publish Morphe metadata for v$VERSION [skip ci]"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            git fetch origin main
+            git rebase origin/main
+          done
+          echo "::error::Could not push the release metadata to main."
+          exit 1

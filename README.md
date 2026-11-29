@@ -132,6 +132,16 @@ Add this repository as a Morphe source:
 ./gradlew :patches:buildAndroid generatePatchesList
 ```
 
+### إصدار نسخة جديدة / Releasing
+
+1. اكتب ملاحظات الإصدار في `RELEASE_NOTES.md` (اذكر رقم الإصدار فيها، مثل `v4.8.4`).
+2. غيّر `version` في `gradle.properties`.
+3. ادفع إلى `main` ثم ادفع الـ Tag: `git tag v4.8.4 && git push origin v4.8.4`.
+
+لا تعدّل `patches-bundle.json` أو `patches-list.json` أو `CHANGELOG.md` يدوياً: سير عمل الإصدار يحدّثها على `main` بعد رفع ملف `.mpp`، حتى لا يرى Morphe إصداراً غير موجود.
+
+Write the notes in `RELEASE_NOTES.md`, bump `gradle.properties`, push, then push the tag. The release workflow publishes `patches-bundle.json`, `patches-list.json` and `CHANGELOG.md` to `main` only after the `.mpp` is attached to the release.
+
 ---
 
 ## الحقوق والترخيص / Credits & License
