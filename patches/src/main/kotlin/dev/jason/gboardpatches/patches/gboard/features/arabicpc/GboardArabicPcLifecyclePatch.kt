@@ -39,17 +39,18 @@ internal val gboardArabicPcLifecyclePatch = bytecodePatch(
 
     execute {
         val startInputView = findMutableMethodOrThrow(ARABIC_PC_ON_START_INPUT_VIEW)
-        // Hook at entry so activeImeRef is populated BEFORE Gboard binds SoftKeyViews inside onStartInputView
+        // Add exit delegate first so applyVoidExitLifecycleDelegate sees clean return sites,
+        // then add entry hook at index 0 so activeImeRef is set before SoftKeyViews bind.
+        startInputView.applyVoidExitLifecycleDelegate(
+            RuntimeCallId.ARABIC_PC_RUNTIME_ON_INPUT_VIEW_STARTED,
+            "p0 .. p0",
+        )
         startInputView.addInstructions(
             0,
             RuntimeCallEmitter.invoke(
                 RuntimeCallId.ARABIC_PC_RUNTIME_ON_INPUT_VIEW_STARTED,
                 "p0 .. p0",
             ),
-        )
-        startInputView.applyVoidExitLifecycleDelegate(
-            RuntimeCallId.ARABIC_PC_RUNTIME_ON_INPUT_VIEW_STARTED,
-            "p0 .. p0",
         )
         findMutableMethodOrThrow(ARABIC_PC_ON_WINDOW_HIDDEN)
             .applyVoidExitLifecycleDelegate(
