@@ -2,6 +2,8 @@ package dev.jason.gboardpatches.extension.arabicpc;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -1047,13 +1049,8 @@ public final class GboardArabicPcRuntime {
             }
             pill.setAlpha(1f);
         } else {
-            if (pill.getLayoutParams() instanceof FrameLayout.LayoutParams dstMargin) {
-                int hMargin = dpToPx(sampleKey.getContext(), 2f);
-                int vMargin = dpToPx(sampleKey.getContext(), 3f);
-                dstMargin.setMargins(hMargin, vMargin, hMargin, vMargin);
-                pill.setLayoutParams(dstMargin);
-            }
-            pill.setBackground(createFallbackKeyPillDrawable(sampleKey));
+            applySampledKeycapFallback(pill, sampleKey);
+            sampleKey.post(() -> applySampledKeycapFallback(pill, sampleKey));
         }
 
         TextView sampleLabel = findPrimaryTextView(sampleKey);
@@ -1071,6 +1068,81 @@ public final class GboardArabicPcRuntime {
             targetLabel.setAlpha(1f);
             targetLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
         }
+    }
+
+    private static void applySampledKeycapFallback(FrameLayout pill, View sampleKey) {
+        if (pill == null || sampleKey == null) {
+            return;
+        }
+        int w = sampleKey.getWidth();
+        int h = sampleKey.getHeight();
+        if (w >= 16 && h >= 16) {
+            try {
+                Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(bmp);
+                sampleKey.draw(canvas);
+
+                int midX = w / 2;
+                int midY = h / 2;
+                int topInset = 0;
+                for (int y = 0; y < midY; y++) {
+                    if (Color.alpha(bmp.getPixel(midX, y)) >= 180) {
+                        topInset = y;
+                        break;
+                    }
+                }
+                int bottomInset = 0;
+                for (int y = h - 1; y > midY; y--) {
+                    if (Color.alpha(bmp.getPixel(midX, y)) >= 180) {
+                        bottomInset = (h - 1) - y;
+                        break;
+                    }
+                }
+                int leftInset = 0;
+                for (int x = 0; x < midX; x++) {
+                    if (Color.alpha(bmp.getPixel(x, midY)) >= 180) {
+                        leftInset = x;
+                        break;
+                    }
+                }
+                int rightInset = 0;
+                for (int x = w - 1; x > midX; x--) {
+                    if (Color.alpha(bmp.getPixel(x, midY)) >= 180) {
+                        rightInset = (w - 1) - x;
+                        break;
+                    }
+                }
+
+                // Sample keycap fill color near top-left interior (away from centered label)
+                int sampleX = Math.min(w - 1, leftInset + Math.max(6, (w - leftInset - rightInset) / 5));
+                int sampleY = Math.min(h - 1, topInset + Math.max(6, (h - topInset - bottomInset) / 4));
+                int sampledColor = bmp.getPixel(sampleX, sampleY);
+                bmp.recycle();
+
+                if (Color.alpha(sampledColor) >= 120) {
+                    if (pill.getLayoutParams() instanceof FrameLayout.LayoutParams dstMargin) {
+                        dstMargin.setMargins(leftInset, topInset, rightInset, bottomInset);
+                        pill.setLayoutParams(dstMargin);
+                    }
+                    GradientDrawable drawable = new GradientDrawable();
+                    drawable.setShape(GradientDrawable.RECTANGLE);
+                    drawable.setCornerRadius(dpToPx(sampleKey.getContext(), 7f));
+                    drawable.setColor(sampledColor);
+                    pill.setBackground(drawable);
+                    pill.setAlpha(1f);
+                    return;
+                }
+            } catch (Throwable ignored) {
+                // fall back to theme-luminance guess
+            }
+        }
+        if (pill.getLayoutParams() instanceof FrameLayout.LayoutParams dstMargin) {
+            int hMargin = dpToPx(sampleKey.getContext(), 2f);
+            int vMargin = dpToPx(sampleKey.getContext(), 3f);
+            dstMargin.setMargins(hMargin, vMargin, hMargin, vMargin);
+            pill.setLayoutParams(dstMargin);
+        }
+        pill.setBackground(createFallbackKeyPillDrawable(sampleKey));
     }
 
     private static Drawable createFallbackKeyPillDrawable(View sampleKey) {

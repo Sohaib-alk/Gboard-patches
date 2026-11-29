@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-29T11:26:27",
-  "description": "### ✨ Visual Polish (v4.7.9)\n\n* **Arabic PC Layout & Input:** matched injected keys (ذ, د, ئ, لا) 1:1 with adjacent stock keys by copying the exact background host margins/padding (removing double inset margins) and sampling the largest primary TextView label color, alpha, and size instead of dimmed secondary hint labels.\n",
-  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.7.9/patches-4.7.9.mpp",
+  "created_at": "2026-11-29T11:33:25",
+  "description": "### ✨ Visual Perfection (v4.8.0)\n\n* **Arabic PC Layout & Input:** samples the exact rendered keycap fill color and pixel insets (\top/bottom/left/right) directly from adjacent stock keys after layout, so ذ, د, ئ, and لا match stock keys 1:1 in size and color on every Gboard theme.\n",
+  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.8.0/patches-4.8.0.mpp",
   "signature_download_url": "",
-  "version": "4.7.9"
+  "version": "4.8.0"
 }
