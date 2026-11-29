@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-29T11:12:28",
-  "description": "### 🐛 Bug Fixes (v4.7.7)\n\n* **Arabic PC Layout & Input:** fixed العربية PC (\u0007rabic_pc_custom) variant detection by scanning all String fields of ImeDef and KeyboardGroupDef (\u000bariant is stored in ImeDef.o / KeyboardGroupDef, not c/d/e) and hooking onStartInputView at entry so \u0007ctiveImeRef is always set before keys bind.\n",
-  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.7.8/patches-4.7.8.mpp",
+  "created_at": "2026-11-29T11:26:27",
+  "description": "### ✨ Visual Polish (v4.7.9)\n\n* **Arabic PC Layout & Input:** matched injected keys (ذ, د, ئ, لا) 1:1 with adjacent stock keys by copying the exact background host margins/padding (removing double inset margins) and sampling the largest primary TextView label color, alpha, and size instead of dimmed secondary hint labels.\n",
+  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.7.9/patches-4.7.9.mpp",
   "signature_download_url": "",
-  "version": "4.7.8"
+  "version": "4.7.9"
 }

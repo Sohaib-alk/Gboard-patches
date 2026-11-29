@@ -985,12 +985,9 @@ public final class GboardArabicPcRuntime {
         outer.setFocusable(false);
 
         FrameLayout pill = new FrameLayout(context);
-        int hMargin = dpToPx(context, 2.5f);
-        int vMargin = dpToPx(context, 4f);
         FrameLayout.LayoutParams pillLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT);
-        pillLp.setMargins(hMargin, vMargin, hMargin, vMargin);
         outer.addView(pill, pillLp);
 
         TextView label = new TextView(context);
@@ -1021,17 +1018,49 @@ public final class GboardArabicPcRuntime {
             return;
         }
 
-        Drawable bg = findDeepKeyBackgroundDrawable(sampleKey);
+        outer.setPadding(
+                sampleKey.getPaddingLeft(),
+                sampleKey.getPaddingTop(),
+                sampleKey.getPaddingRight(),
+                sampleKey.getPaddingBottom());
+
+        View bgHost = findDeepKeyBackgroundHost(sampleKey);
+        Drawable bg = bgHost != null ? bgHost.getBackground() : null;
         if (bg != null && bg.getConstantState() != null) {
             pill.setBackground(bg.getConstantState().newDrawable(
                     sampleKey.getResources()).mutate());
+            if (bgHost != sampleKey
+                    && bgHost.getLayoutParams() instanceof ViewGroup.MarginLayoutParams srcMargin
+                    && pill.getLayoutParams() instanceof FrameLayout.LayoutParams dstMargin) {
+                dstMargin.setMargins(srcMargin.leftMargin, srcMargin.topMargin,
+                        srcMargin.rightMargin, srcMargin.bottomMargin);
+                pill.setLayoutParams(dstMargin);
+            } else if (pill.getLayoutParams() instanceof FrameLayout.LayoutParams dstMargin) {
+                dstMargin.setMargins(0, 0, 0, 0);
+                pill.setLayoutParams(dstMargin);
+            }
+            if (bgHost != sampleKey) {
+                pill.setPadding(bgHost.getPaddingLeft(), bgHost.getPaddingTop(),
+                        bgHost.getPaddingRight(), bgHost.getPaddingBottom());
+            } else {
+                pill.setPadding(0, 0, 0, 0);
+            }
+            pill.setAlpha(1f);
         } else {
+            if (pill.getLayoutParams() instanceof FrameLayout.LayoutParams dstMargin) {
+                int hMargin = dpToPx(sampleKey.getContext(), 2f);
+                int vMargin = dpToPx(sampleKey.getContext(), 3f);
+                dstMargin.setMargins(hMargin, vMargin, hMargin, vMargin);
+                pill.setLayoutParams(dstMargin);
+            }
             pill.setBackground(createFallbackKeyPillDrawable(sampleKey));
         }
 
-        TextView sampleLabel = findFirstTextView(sampleKey);
+        TextView sampleLabel = findPrimaryTextView(sampleKey);
         if (sampleLabel != null) {
-            targetLabel.setTextColor(sampleLabel.getCurrentTextColor());
+            int color = sampleLabel.getCurrentTextColor();
+            targetLabel.setTextColor(color);
+            targetLabel.setAlpha(sampleLabel.getAlpha());
             targetLabel.setTextSize(TypedValue.COMPLEX_UNIT_PX, sampleLabel.getTextSize());
             Typeface tf = sampleLabel.getTypeface();
             if (tf != null) {
@@ -1039,6 +1068,7 @@ public final class GboardArabicPcRuntime {
             }
         } else {
             targetLabel.setTextColor(Color.WHITE);
+            targetLabel.setAlpha(1f);
             targetLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
         }
     }
@@ -1361,19 +1391,48 @@ public final class GboardArabicPcRuntime {
         return null;
     }
 
-    private static Drawable findDeepKeyBackgroundDrawable(View view) {
+    private static View findDeepKeyBackgroundHost(View view) {
         if (view == null) {
             return null;
         }
+        if (view.getBackground() != null) {
+            return view;
+        }
         if (view instanceof ViewGroup group) {
             for (int i = 0; i < group.getChildCount(); i++) {
-                Drawable childBg = findDeepKeyBackgroundDrawable(group.getChildAt(i));
-                if (childBg != null) {
-                    return childBg;
+                View found = findDeepKeyBackgroundHost(group.getChildAt(i));
+                if (found != null) {
+                    return found;
                 }
             }
         }
-        return view.getBackground();
+        return null;
+    }
+
+    private static TextView findPrimaryTextView(View view) {
+        TextView[] best = new TextView[1];
+        collectLargestVisibleTextView(view, best);
+        return best[0];
+    }
+
+    private static void collectLargestVisibleTextView(View view, TextView[] best) {
+        if (view == null || view.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        if (view instanceof TextView tv) {
+            CharSequence text = tv.getText();
+            if (text != null && !text.toString().trim().isEmpty()) {
+                if (best[0] == null || tv.getTextSize() > best[0].getTextSize()) {
+                    best[0] = tv;
+                }
+            }
+            return;
+        }
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectLargestVisibleTextView(group.getChildAt(i), best);
+            }
+        }
     }
 
     private static TextView findFirstTextView(View view) {
