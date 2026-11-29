@@ -134,6 +134,24 @@ public final class GboardArabicPcSettings {
 
     public static void writeHideGlobeKey(Context context, boolean value) {
         writeBoolean(context, PREF_KEY_HIDE_GLOBE_KEY, value);
+        syncNativeLanguageSwitchKeyPref(context, !value);
+    }
+
+    private static void syncNativeLanguageSwitchKeyPref(Context context, boolean showGlobeKey) {
+        if (context == null) {
+            return;
+        }
+        try {
+            Context appContext = context.getApplicationContext();
+            Context target = appContext != null ? appContext : context;
+            SharedPreferences defaultPrefs = target.getSharedPreferences(
+                    target.getPackageName() + "_preferences", Context.MODE_PRIVATE);
+            if (defaultPrefs != null) {
+                defaultPrefs.edit().putBoolean("show_language_switch_key", showGlobeKey).apply();
+            }
+        } catch (Throwable ignored) {
+            // best effort
+        }
     }
 
     public static void writeDirectNumpad(Context context, boolean value) {

@@ -291,25 +291,17 @@ public final class GboardArabicPcRuntime {
                     ? null
                     : GboardArabicPcRuntimeSupport.reflectionHandles(classLoader);
 
-            // 1. Protect spacebar from ever being hidden, and hide/restore globe key cleanly
+            // 1. Protect spacebar & its parent clusters from ever collapsing, and hide/restore globe key safely
             if (VIEW_NAME_SPACE.equals(viewEntryName)) {
                 restoreHiddenView(softKeyView);
-                if (softKeyView.getVisibility() != View.VISIBLE) {
-                    softKeyView.setVisibility(View.VISIBLE);
-                }
+                ensureSpacebarAndClustersVisible(softKeyView);
             } else {
                 boolean isGlobeKey = isGlobeSoftKey(viewEntryName);
                 if (isGlobeKey) {
                     if (settings != null && settings.hideGlobeKey) {
-                        hideViewAndCollapseWeight(softKeyView);
-                        if (softKeyView.getParent() instanceof LinearLayout parentRow) {
-                            normalizeRowWeightSum(parentRow);
-                        }
+                        hideGlobeViewSafely(softKeyView);
                     } else {
                         restoreHiddenView(softKeyView);
-                        if (softKeyView.getParent() instanceof LinearLayout parentRow) {
-                            normalizeRowWeightSum(parentRow);
-                        }
                     }
                 }
             }
@@ -548,6 +540,49 @@ public final class GboardArabicPcRuntime {
     private static boolean isGlobeSoftKey(String viewEntryName) {
         return VIEW_NAME_SWITCH_TO_NEXT_LANGUAGE.equals(viewEntryName)
                 || VIEW_NAME_QWERTY_GLOBE.equals(viewEntryName);
+    }
+
+    private static void hideGlobeViewSafely(View globeView) {
+        if (globeView == null) {
+            return;
+        }
+        synchronized (HIDDEN_VIEWS) {
+            if (!HIDDEN_VIEWS.containsKey(globeView)) {
+                float origWeight = -1f;
+                int origWidth = globeView.getLayoutParams() != null
+                        ? globeView.getLayoutParams().width : 0;
+                if (globeView.getLayoutParams() instanceof LinearLayout.LayoutParams lp) {
+                    origWeight = lp.weight;
+                }
+                HIDDEN_VIEWS.put(globeView, new SavedViewState(
+                        globeView.getVisibility(), origWeight, origWidth));
+            }
+        }
+        if (globeView.getVisibility() != View.GONE) {
+            globeView.setVisibility(View.GONE);
+            if (globeView.getParent() instanceof View parent) {
+                parent.requestLayout();
+            }
+        }
+    }
+
+    private static void ensureSpacebarAndClustersVisible(View spacebarView) {
+        if (spacebarView == null) {
+            return;
+        }
+        if (spacebarView.getVisibility() != View.VISIBLE) {
+            spacebarView.setVisibility(View.VISIBLE);
+        }
+        ViewParent p1 = spacebarView.getParent();
+        if (p1 instanceof View v1 && v1.getVisibility() != View.VISIBLE) {
+            v1.setVisibility(View.VISIBLE);
+        }
+        if (p1 != null) {
+            ViewParent p2 = p1.getParent();
+            if (p2 instanceof View v2 && v2.getVisibility() != View.VISIBLE) {
+                v2.setVisibility(View.VISIBLE);
+            }
+        }
     }
 
     private static boolean isArabicPcLayoutActive(
