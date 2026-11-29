@@ -7,6 +7,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
+import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.TypedValue;
@@ -393,7 +394,9 @@ public final class GboardArabicPcRuntime {
             Log.w(TAG, "Native Gboard language switch dispatch failed, falling back", throwable);
         }
         try {
-            ime.switchToNextInputMethod(false);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                ime.switchToNextInputMethod(false);
+            }
         } catch (Throwable ignored) {
             // best effort
         }
