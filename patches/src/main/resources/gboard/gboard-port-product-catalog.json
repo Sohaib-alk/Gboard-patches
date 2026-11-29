@@ -539,11 +539,13 @@
           "order": 1950,
           "required_bindings": [
             "calculator_hidden",
-            "calculator_input_start"
+            "calculator_input_start",
+            "clipboard_select_all_touch"
           ],
           "runtime_calls": [
             "ARABIC_PC_RUNTIME_ON_INPUT_VIEW_STARTED",
-            "ARABIC_PC_RUNTIME_ON_INPUT_VIEW_ENDED"
+            "ARABIC_PC_RUNTIME_ON_INPUT_VIEW_ENDED",
+            "ARABIC_PC_RUNTIME_INTERCEPT_KEYBOARD_TOUCH"
           ]
         }
       ]

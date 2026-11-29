@@ -174,6 +174,7 @@ internal enum class RuntimeCallId(internal val encodedAbi: String) {
     ARABIC_PC_RUNTIME_AFTER_SOFT_KEY_BOUND("Ldev/jason/gboardpatches/extension/arabicpc/GboardArabicPcRuntime;->afterSoftKeyBound(Ljava/lang/Object;)V"),
     ARABIC_PC_RUNTIME_ON_INPUT_VIEW_STARTED("Ldev/jason/gboardpatches/extension/arabicpc/GboardArabicPcRuntime;->onInputViewStarted(Ljava/lang/Object;)V"),
     ARABIC_PC_RUNTIME_ON_INPUT_VIEW_ENDED("Ldev/jason/gboardpatches/extension/arabicpc/GboardArabicPcRuntime;->onInputViewEnded()V"),
+    ARABIC_PC_RUNTIME_INTERCEPT_KEYBOARD_TOUCH("Ldev/jason/gboardpatches/extension/arabicpc/GboardArabicPcRuntime;->interceptKeyboardTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z"),
 }
 
 internal data class RuntimeAbi(

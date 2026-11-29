@@ -1,9 +1,11 @@
 package dev.jason.gboardpatches.extension.arabicpc;
 
+import android.inputmethodservice.InputMethodService;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +25,8 @@ final class GboardArabicPcRuntimeSupport {
     private static final String INTENTION_CLASS = "qbb";
     private static final String KEYBOARD_TYPE_CLASS = "qch";
     private static final String KEYBOARD_TYPE_FACTORY_CLASS = "qaz";
+    private static final String EVENT_CLASS = "ohe";
+    private static final String INPUT_METHOD_SERVICE_CLASS = "phr";
 
     static final int SWITCH_KEYBOARD_KEYCODE = -0x2714;
     static final int SWITCH_TO_NEXT_LANGUAGE_KEYCODE = -0x271b;
@@ -76,6 +80,12 @@ final class GboardArabicPcRuntimeSupport {
         final Object pressActionType;
         final Object slideLeftActionType;
         final Object slideRightActionType;
+        final Class<?> actionEntryClass;
+        final Class<?> eventClass;
+        final Method imeConsumeEventMethod;
+        final Method eventFactoryFromKeyDataMethod;
+        final Field eventActionTypeField;
+        final Field eventEntriesField;
 
         ReflectionHandles(ClassLoader classLoader) throws Throwable {
             Class<?> softKeyViewClass = resolve(classLoader, SOFT_KEY_VIEW_CLASS);
@@ -87,6 +97,14 @@ final class GboardArabicPcRuntimeSupport {
             Class<?> metadataBuilderClass = resolve(classLoader, METADATA_BUILDER_CLASS);
             Class<?> intentionClass = resolve(classLoader, INTENTION_CLASS);
             Class<?> keyboardTypeClass = resolve(classLoader, KEYBOARD_TYPE_CLASS);
+            this.actionEntryClass = actionEntryClass;
+            this.eventClass = resolve(classLoader, EVENT_CLASS);
+            Class<?> imeClass = resolve(classLoader, INPUT_METHOD_SERVICE_CLASS);
+            this.imeConsumeEventMethod = method(imeClass, "aw", this.eventClass);
+            this.eventActionTypeField = field(this.eventClass, "a");
+            this.eventEntriesField = field(this.eventClass, "b");
+            this.eventFactoryFromKeyDataMethod = findEventFactoryFromKeyData(
+                    this.eventClass, actionEntryClass);
 
             softKeyMetadataField = field(softKeyViewClass, "e");
             actionDefsField = field(actionSetClass, "h");
@@ -307,6 +325,42 @@ final class GboardArabicPcRuntimeSupport {
                     actionBuilder, SWITCH_TO_NEXT_LANGUAGE_KEYCODE, null, null);
             return buildActionMethod.invoke(actionBuilder);
         }
+
+        boolean dispatchSwitchToNextLanguage(InputMethodService ime) throws Throwable {
+            if (ime == null) {
+                return false;
+            }
+            Object keyData = entryConstructor.newInstance(
+                    SWITCH_TO_NEXT_LANGUAGE_KEYCODE, null, null, Integer.MAX_VALUE);
+            Object event = null;
+            if (eventFactoryFromKeyDataMethod != null) {
+                event = eventFactoryFromKeyDataMethod.invoke(null, keyData);
+            }
+            if (event == null) {
+                Constructor<?> noArg = eventClass.getDeclaredConstructor();
+                noArg.setAccessible(true);
+                event = noArg.newInstance();
+                eventActionTypeField.set(event, pressActionType);
+                Object entries = Array.newInstance(actionEntryClass, 1);
+                Array.set(entries, 0, keyData);
+                eventEntriesField.set(event, entries);
+            }
+            Object result = imeConsumeEventMethod.invoke(ime, event);
+            return Boolean.TRUE.equals(result);
+        }
+    }
+
+    private static Method findEventFactoryFromKeyData(Class<?> eventClass, Class<?> keyDataClass) {
+        for (Method m : eventClass.getDeclaredMethods()) {
+            if (Modifier.isStatic(m.getModifiers())
+                    && m.getReturnType() == eventClass
+                    && m.getParameterCount() == 1
+                    && m.getParameterTypes()[0] == keyDataClass) {
+                m.setAccessible(true);
+                return m;
+            }
+        }
+        return null;
     }
 
     private static Class<?> resolve(ClassLoader classLoader, String name)

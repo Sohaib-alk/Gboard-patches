@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.SystemClock;
 import android.util.Log;
@@ -33,6 +34,8 @@ import dev.jason.gboardpatches.extension.toprowswipe.GboardTopRowSwipeRuntime;
 public final class GboardArabicPcRuntime {
     private static final String TAG = "GboardArabicPc";
     private static final long SETTINGS_CACHE_WINDOW_MS = 250L;
+    private static final long INJECTED_LONG_PRESS_MS = 420L;
+    private static final float SPACEBAR_SWIPE_THRESHOLD_DP = 24f;
 
     private static final String SOFT_KEY_VIEW_CLASS =
             "com.google.android.libraries.inputmethod.widgets.SoftKeyView";
@@ -44,9 +47,18 @@ public final class GboardArabicPcRuntime {
             "key_pos_switch_to_next_language";
     private static final String VIEW_NAME_QWERTY_GLOBE = "key_pos_qwerty_globe";
     private static final String VIEW_NAME_SPACE = "key_pos_space";
+    private static final String VIEW_NAME_DEL = "key_pos_del";
 
     private static final String TAG_INJECTED_THAL = "gboard-patches:arabic-pc-key-thal";
     private static final String TAG_INJECTED_DAL = "gboard-patches:arabic-pc-key-dal";
+    private static final String TAG_INJECTED_YEH_HAMZA = "gboard-patches:arabic-pc-key-yeh-hamza";
+    private static final String TAG_INJECTED_LAM_ALEF = "gboard-patches:arabic-pc-key-lam-alef";
+    private static final String[] ALL_INJECTED_TAGS = new String[] {
+            TAG_INJECTED_THAL,
+            TAG_INJECTED_DAL,
+            TAG_INJECTED_YEH_HAMZA,
+            TAG_INJECTED_LAM_ALEF
+    };
     private static final String TAG_SPACE_ARROW_LEFT = "gboard-patches:arabic-pc-space-arrow-left";
     private static final String TAG_SPACE_ARROW_RIGHT = "gboard-patches:arabic-pc-space-arrow-right";
 
@@ -54,9 +66,19 @@ public final class GboardArabicPcRuntime {
     private static volatile GboardArabicPcSettings.SettingsSnapshot cachedSettingsSnapshot;
 
     private static final Map<View, SavedViewState> HIDDEN_VIEWS = new WeakHashMap<>();
+    private static final Map<View, InjectedKeySpec> INJECTED_SPECS = new WeakHashMap<>();
     private static volatile WeakReference<InputMethodService> activeImeRef =
             new WeakReference<>(null);
     private static final AtomicBoolean NUMBER_ROW_PREF_ENSURED = new AtomicBoolean(false);
+
+    // Active touch tracking state (main UI thread only)
+    private static View activeInjectedKey;
+    private static long injectedDownTimeMs;
+    private static boolean spaceTracking;
+    private static boolean spaceSwiped;
+    private static float spaceDownX;
+    private static float spaceDownY;
+    private static boolean dispatchingSyntheticCancel;
 
     private GboardArabicPcRuntime() {
     }
@@ -73,6 +95,124 @@ public final class GboardArabicPcRuntime {
 
     public static void onInputViewEnded() {
         activeImeRef.clear();
+        resetTouchState();
+    }
+
+    public static boolean interceptKeyboardTouch(View keyboardView, MotionEvent event) {
+        if (keyboardView == null || event == null || dispatchingSyntheticCancel) {
+            return false;
+        }
+        try {
+            GboardArabicPcSettings.SettingsSnapshot settings = settingsSnapshot(keyboardView);
+            if (settings == null || !settings.enabled) {
+                resetTouchState();
+                return false;
+            }
+            int action = event.getActionMasked();
+
+            // 1. Intercept touches on injected keys (ذ, د, ئ, لا) BEFORE Gboard steals them
+            if (settings.pcLayout) {
+                if (action == MotionEvent.ACTION_DOWN) {
+                    View hit = findHitInjectedKey(keyboardView, event);
+                    if (hit != null) {
+                        activeInjectedKey = hit;
+                        injectedDownTimeMs = event.getEventTime();
+                        hit.setPressed(true);
+                        hit.setAlpha(0.75f);
+                        return true;
+                    }
+                } else if (activeInjectedKey != null) {
+                    View target = activeInjectedKey;
+                    if (action == MotionEvent.ACTION_MOVE) {
+                        boolean stillInside = isPointInsideView(keyboardView, target,
+                                event.getX(), event.getY());
+                        target.setPressed(stillInside);
+                        target.setAlpha(stillInside ? 0.75f : 1f);
+                        return true;
+                    }
+                    if (action == MotionEvent.ACTION_UP) {
+                        target.setPressed(false);
+                        target.setAlpha(1f);
+                        activeInjectedKey = null;
+                        boolean inside = isPointInsideView(keyboardView, target,
+                                event.getX(), event.getY());
+                        if (inside) {
+                            InjectedKeySpec spec = INJECTED_SPECS.get(target);
+                            if (spec != null) {
+                                boolean longPress = (event.getEventTime() - injectedDownTimeMs)
+                                        >= INJECTED_LONG_PRESS_MS
+                                        && spec.longPressText != null
+                                        && !spec.longPressText.isEmpty();
+                                target.performHapticFeedback(longPress
+                                        ? HapticFeedbackConstants.LONG_PRESS
+                                        : HapticFeedbackConstants.KEYBOARD_TAP);
+                                commitTextToActiveIme(longPress
+                                        ? spec.longPressText
+                                        : spec.primaryText);
+                            }
+                        }
+                        return true;
+                    }
+                    if (action == MotionEvent.ACTION_CANCEL) {
+                        target.setPressed(false);
+                        target.setAlpha(1f);
+                        activeInjectedKey = null;
+                        return true;
+                    }
+                }
+            }
+
+            // 2. Intercept horizontal swipe on spacebar to switch keyboard language
+            if (settings.spacebarLanguageSwipe) {
+                if (action == MotionEvent.ACTION_DOWN) {
+                    View spacebar = findSpacebarView(keyboardView);
+                    if (spacebar != null && isPointInsideView(keyboardView, spacebar,
+                            event.getX(), event.getY())) {
+                        spaceTracking = true;
+                        spaceSwiped = false;
+                        spaceDownX = event.getX();
+                        spaceDownY = event.getY();
+                    } else {
+                        spaceTracking = false;
+                        spaceSwiped = false;
+                    }
+                    return false;
+                }
+                if (spaceTracking) {
+                    if (action == MotionEvent.ACTION_MOVE && !spaceSwiped) {
+                        float dx = event.getX() - spaceDownX;
+                        float dy = event.getY() - spaceDownY;
+                        float thresholdPx = TypedValue.applyDimension(
+                                TypedValue.COMPLEX_UNIT_DIP,
+                                SPACEBAR_SWIPE_THRESHOLD_DP,
+                                keyboardView.getResources().getDisplayMetrics());
+                        if (Math.abs(dx) >= thresholdPx
+                                && Math.abs(dx) > Math.abs(dy) * 1.25f) {
+                            spaceSwiped = true;
+                            cancelGboardTouch(keyboardView, event);
+                            keyboardView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                            dispatchLanguageSwitch(keyboardView);
+                            return true;
+                        }
+                        return false;
+                    }
+                    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        boolean consumed = spaceSwiped;
+                        spaceTracking = false;
+                        spaceSwiped = false;
+                        return consumed;
+                    }
+                    if (spaceSwiped) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (Throwable throwable) {
+            Log.w(TAG, "interceptKeyboardTouch failed", throwable);
+            resetTouchState();
+            return false;
+        }
     }
 
     public static Object beforeSoftKeyBound(Object softKeyView, Object metadata) {
@@ -166,7 +306,7 @@ public final class GboardArabicPcRuntime {
                 }
             }
 
-            // 3. Arabic Saudi PC layout (pinned top row ذ 1..0 د + 11-key Arabic rows)
+            // 3. Arabic Saudi PC layout (pinned top row ذ 1..0 د + full-width 11-key Arabic rows)
             if (settings.pcLayout && handles != null) {
                 ensureNumberRowEnabledOnce(softKeyView.getContext());
                 applyArabicPcLayoutForKeyboard(softKeyView, handles);
@@ -213,6 +353,104 @@ public final class GboardArabicPcRuntime {
         return null;
     }
 
+    private static void resetTouchState() {
+        if (activeInjectedKey != null) {
+            activeInjectedKey.setPressed(false);
+            activeInjectedKey.setAlpha(1f);
+            activeInjectedKey = null;
+        }
+        spaceTracking = false;
+        spaceSwiped = false;
+    }
+
+    private static void cancelGboardTouch(View keyboardView, MotionEvent source) {
+        MotionEvent cancel = MotionEvent.obtain(source);
+        cancel.setAction(MotionEvent.ACTION_CANCEL);
+        dispatchingSyntheticCancel = true;
+        try {
+            keyboardView.dispatchTouchEvent(cancel);
+        } finally {
+            dispatchingSyntheticCancel = false;
+            cancel.recycle();
+        }
+    }
+
+    private static void dispatchLanguageSwitch(View keyboardView) {
+        InputMethodService ime = activeImeRef.get();
+        if (ime == null) {
+            return;
+        }
+        try {
+            ClassLoader classLoader = keyboardView.getClass().getClassLoader();
+            if (classLoader != null) {
+                GboardArabicPcRuntimeSupport.ReflectionHandles handles =
+                        GboardArabicPcRuntimeSupport.reflectionHandles(classLoader);
+                if (handles.dispatchSwitchToNextLanguage(ime)) {
+                    return;
+                }
+            }
+        } catch (Throwable throwable) {
+            Log.w(TAG, "Native Gboard language switch dispatch failed, falling back", throwable);
+        }
+        try {
+            ime.switchToNextInputMethod(false);
+        } catch (Throwable ignored) {
+            // best effort
+        }
+    }
+
+    private static View findHitInjectedKey(View keyboardView, MotionEvent event) {
+        float x = event.getX();
+        float y = event.getY();
+        for (String tag : ALL_INJECTED_TAGS) {
+            View candidate = keyboardView.findViewWithTag(tag);
+            if (candidate != null && candidate.getVisibility() == View.VISIBLE
+                    && isPointInsideView(keyboardView, candidate, x, y)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static View findSpacebarView(View keyboardView) {
+        if (!(keyboardView instanceof ViewGroup group)) {
+            return null;
+        }
+        return findViewByEntryName(group, VIEW_NAME_SPACE);
+    }
+
+    private static View findViewByEntryName(ViewGroup parent, String targetEntryName) {
+        int count = parent.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = parent.getChildAt(i);
+            if (targetEntryName.equals(safeResourceEntryName(child))) {
+                return child;
+            }
+            if (child instanceof ViewGroup sub) {
+                View found = findViewByEntryName(sub, targetEntryName);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isPointInsideView(View root, View target, float rootX, float rootY) {
+        if (target == null || target.getVisibility() != View.VISIBLE
+                || target.getWidth() <= 0 || target.getHeight() <= 0) {
+            return false;
+        }
+        int[] rootLoc = new int[2];
+        int[] targetLoc = new int[2];
+        root.getLocationInWindow(rootLoc);
+        target.getLocationInWindow(targetLoc);
+        float relX = rootX + rootLoc[0] - targetLoc[0];
+        float relY = rootY + rootLoc[1] - targetLoc[1];
+        return relX >= 0f && relX <= target.getWidth()
+                && relY >= 0f && relY <= target.getHeight();
+    }
+
     private static boolean isGlobeSoftKey(
             String viewEntryName,
             View softKeyView,
@@ -255,10 +493,12 @@ public final class GboardArabicPcRuntime {
         }
 
         LinearLayout numberRow = null;
+        LinearLayout bottomAlphaRow = null;
         for (LinearLayout row : keyRows) {
-            if (isNumberRow(row, handles)) {
+            if (numberRow == null && isNumberRow(row, handles)) {
                 numberRow = row;
-                break;
+            } else if (bottomAlphaRow == null && isBottomArabicAlphaRow(row, handles)) {
+                bottomAlphaRow = row;
             }
         }
 
@@ -266,12 +506,13 @@ public final class GboardArabicPcRuntime {
             ensurePinnedThalAndDalKeys(numberRow);
         }
 
-        // Hide duplicate 'د' on Row 2 (leaving exactly 11 keys: ض ص ث ق ف غ ع ه خ ح ج)
-        // and hide duplicate 'ذ' on Row 4 (leaving exactly 11 keys: ئ ء ؤ ر لا ى ة و ز ظ ⌫)
+        // Hide duplicate 'د' on Row 2 and duplicate 'ذ' on Row 4, and auto-sum row weights
+        // so every row stretches cleanly across 100% width with no gap!
         for (LinearLayout row : keyRows) {
             if (row == numberRow) {
                 continue;
             }
+            boolean rowModified = false;
             int childCount = row.getChildCount();
             for (int i = 0; i < childCount; i++) {
                 View child = row.getChildAt(i);
@@ -286,12 +527,67 @@ public final class GboardArabicPcRuntime {
                 if ("د".equals(pressText) || "ذ".equals(pressText)) {
                     if (numberRow != null) {
                         hideViewAndCollapseWeight(child);
+                        rowModified = true;
                     } else {
                         restoreHiddenView(child);
+                        rowModified = true;
                     }
                 }
             }
+            if (rowModified) {
+                normalizeRowWeightSum(row);
+            }
         }
+
+        // Ensure Row 4 matches Image 1 (ئ ء ؤ ر لا ى ة و ز ظ ⌫) and fills 100% width centered
+        if (bottomAlphaRow != null) {
+            ensureBottomArabicPcRowKeys(bottomAlphaRow, handles);
+        }
+    }
+
+    private static void ensureBottomArabicPcRowKeys(
+            LinearLayout row,
+            GboardArabicPcRuntimeSupport.ReflectionHandles handles) throws Throwable {
+        View sampleKey = findFirstRealSoftKeyChild(row);
+        if (sampleKey == null) {
+            return;
+        }
+
+        boolean hasYehHamza = false;
+        boolean hasLamAlef = false;
+        int rehIndex = -1;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View child = row.getChildAt(i);
+            if (!isSoftKeyView(child) || child.getVisibility() != View.VISIBLE) {
+                continue;
+            }
+            Object metadata = handles.softKeyMetadataField.get(child);
+            String text = handles.extractPressPayload(metadata);
+            if (text == null) {
+                text = handles.extractPrimaryLabel(metadata);
+            }
+            if ("ئ".equals(text)) {
+                hasYehHamza = true;
+            } else if ("لا".equals(text)) {
+                hasLamAlef = true;
+            } else if ("ر".equals(text)) {
+                rehIndex = i;
+            }
+        }
+
+        if (!hasYehHamza) {
+            ensureInjectedKeyInRow(row, sampleKey, 0, "ئ", "ي", TAG_INJECTED_YEH_HAMZA);
+            if (rehIndex >= 0) {
+                rehIndex++;
+            }
+        }
+
+        if (!hasLamAlef && rehIndex >= 0) {
+            int insertIndex = Math.min(rehIndex + 1, row.getChildCount());
+            ensureInjectedKeyInRow(row, sampleKey, insertIndex, "لا", "لأ", TAG_INJECTED_LAM_ALEF);
+        }
+
+        normalizeRowWeightSum(row);
     }
 
     private static void restoreArabicPcLayoutForKeyboard(View softKeyView) {
@@ -303,20 +599,17 @@ public final class GboardArabicPcRuntime {
     }
 
     private static void cleanupInjectedKeysInRoot(ViewGroup root) {
-        View thal = root.findViewWithTag(TAG_INJECTED_THAL);
-        if (thal != null && thal.getVisibility() != View.GONE) {
-            thal.setVisibility(View.GONE);
-            if (thal.getLayoutParams() instanceof LinearLayout.LayoutParams lp) {
-                lp.weight = 0f;
-                thal.setLayoutParams(lp);
-            }
-        }
-        View dal = root.findViewWithTag(TAG_INJECTED_DAL);
-        if (dal != null && dal.getVisibility() != View.GONE) {
-            dal.setVisibility(View.GONE);
-            if (dal.getLayoutParams() instanceof LinearLayout.LayoutParams lp) {
-                lp.weight = 0f;
-                dal.setLayoutParams(lp);
+        for (String tag : ALL_INJECTED_TAGS) {
+            View view = root.findViewWithTag(tag);
+            if (view != null && view.getVisibility() != View.GONE) {
+                view.setVisibility(View.GONE);
+                if (view.getLayoutParams() instanceof LinearLayout.LayoutParams lp) {
+                    lp.weight = 0f;
+                    view.setLayoutParams(lp);
+                }
+                if (view.getParent() instanceof LinearLayout parentRow) {
+                    normalizeRowWeightSum(parentRow);
+                }
             }
         }
     }
@@ -326,35 +619,45 @@ public final class GboardArabicPcRuntime {
         if (sampleKey == null) {
             return;
         }
+        ensureInjectedKeyInRow(numberRow, sampleKey, 0, "ذ", "ّ", TAG_INJECTED_THAL);
+        ensureInjectedKeyInRow(numberRow, sampleKey, numberRow.getChildCount(), "د", "]",
+                TAG_INJECTED_DAL);
+        normalizeRowWeightSum(numberRow);
+    }
 
-        View existingThal = numberRow.findViewWithTag(TAG_INJECTED_THAL);
-        if (existingThal == null) {
-            View thalView = buildInjectedKeyView(numberRow.getContext(), sampleKey, "ذ", "ّ",
-                    TAG_INJECTED_THAL);
-            numberRow.addView(thalView, 0, createMatchingKeyLayoutParams(sampleKey));
+    private static void ensureInjectedKeyInRow(
+            LinearLayout row,
+            View sampleKey,
+            int desiredIndex,
+            String primaryText,
+            String longPressText,
+            String tag) {
+        View existing = row.findViewWithTag(tag);
+        if (existing == null) {
+            View created = buildInjectedKeyView(row.getContext(), sampleKey, primaryText,
+                    longPressText, tag);
+            int clamped = Math.max(0, Math.min(desiredIndex, row.getChildCount()));
+            row.addView(created, clamped, createMatchingKeyLayoutParams(sampleKey));
         } else {
-            styleInjectedKeyFromSample(existingThal, sampleKey);
-            restoreInjectedKeyVisibility(existingThal, sampleKey);
-            if (numberRow.indexOfChild(existingThal) != 0) {
-                numberRow.removeView(existingThal);
-                numberRow.addView(existingThal, 0);
+            INJECTED_SPECS.put(existing, new InjectedKeySpec(primaryText, longPressText));
+            styleInjectedKeyFromSample(existing, sampleKey);
+            restoreInjectedKeyVisibility(existing, sampleKey);
+            int currentIndex = row.indexOfChild(existing);
+            int clamped = Math.max(0, Math.min(desiredIndex, row.getChildCount() - 1));
+            if (currentIndex >= 0 && currentIndex != clamped) {
+                row.removeView(existing);
+                row.addView(existing, Math.min(clamped, row.getChildCount()));
             }
         }
+    }
 
-        View existingDal = numberRow.findViewWithTag(TAG_INJECTED_DAL);
-        if (existingDal == null) {
-            View dalView = buildInjectedKeyView(numberRow.getContext(), sampleKey, "د", "]",
-                    TAG_INJECTED_DAL);
-            numberRow.addView(dalView, createMatchingKeyLayoutParams(sampleKey));
-        } else {
-            styleInjectedKeyFromSample(existingDal, sampleKey);
-            restoreInjectedKeyVisibility(existingDal, sampleKey);
-            if (numberRow.indexOfChild(existingDal) != numberRow.getChildCount() - 1) {
-                numberRow.removeView(existingDal);
-                numberRow.addView(existingDal);
-            }
+    private static void normalizeRowWeightSum(LinearLayout row) {
+        if (row == null) {
+            return;
         }
-        numberRow.requestLayout();
+        row.setWeightSum(-1f);
+        row.setGravity(Gravity.CENTER_HORIZONTAL);
+        row.requestLayout();
     }
 
     private static View buildInjectedKeyView(
@@ -363,10 +666,19 @@ public final class GboardArabicPcRuntime {
             String primaryText,
             String longPressText,
             String tag) {
-        FrameLayout container = new FrameLayout(context);
-        container.setTag(tag);
-        container.setClickable(true);
-        container.setFocusable(false);
+        FrameLayout outer = new FrameLayout(context);
+        outer.setTag(tag);
+        outer.setClickable(false);
+        outer.setFocusable(false);
+
+        FrameLayout pill = new FrameLayout(context);
+        int hMargin = dpToPx(context, 2.5f);
+        int vMargin = dpToPx(context, 4f);
+        FrameLayout.LayoutParams pillLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT);
+        pillLp.setMargins(hMargin, vMargin, hMargin, vMargin);
+        outer.addView(pill, pillLp);
 
         TextView label = new TextView(context);
         label.setText(primaryText);
@@ -376,51 +688,33 @@ public final class GboardArabicPcRuntime {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER);
-        container.addView(label, textLp);
+        pill.addView(label, textLp);
 
-        styleInjectedKeyFromSample(container, sampleKey);
-
-        container.setOnClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-            commitTextToActiveIme(primaryText);
-        });
-        container.setOnLongClickListener(v -> {
-            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-            commitTextToActiveIme(longPressText);
-            return true;
-        });
-        container.setOnTouchListener((v, event) -> {
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                v.setPressed(true);
-            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                v.setPressed(false);
-            }
-            return false;
-        });
-        return container;
+        INJECTED_SPECS.put(outer, new InjectedKeySpec(primaryText, longPressText));
+        styleInjectedKeyFromSample(outer, sampleKey);
+        return outer;
     }
 
     private static void styleInjectedKeyFromSample(View injectedKey, View sampleKey) {
-        if (!(injectedKey instanceof FrameLayout container) || container.getChildCount() == 0) {
+        if (!(injectedKey instanceof FrameLayout outer) || outer.getChildCount() == 0) {
             return;
         }
-        View firstChild = container.getChildAt(0);
-        if (!(firstChild instanceof TextView targetLabel)) {
+        View pillView = outer.getChildAt(0);
+        if (!(pillView instanceof FrameLayout pill) || pill.getChildCount() == 0) {
+            return;
+        }
+        View labelView = pill.getChildAt(0);
+        if (!(labelView instanceof TextView targetLabel)) {
             return;
         }
 
-        // Copy background from sample key or its inner key-background child
-        Drawable bg = findKeyBackgroundDrawable(sampleKey);
+        Drawable bg = findDeepKeyBackgroundDrawable(sampleKey);
         if (bg != null && bg.getConstantState() != null) {
-            container.setBackground(bg.getConstantState().newDrawable(
+            pill.setBackground(bg.getConstantState().newDrawable(
                     sampleKey.getResources()).mutate());
+        } else {
+            pill.setBackground(createFallbackKeyPillDrawable(sampleKey));
         }
-        container.setPadding(
-                sampleKey.getPaddingLeft(),
-                sampleKey.getPaddingTop(),
-                sampleKey.getPaddingRight(),
-                sampleKey.getPaddingBottom());
 
         TextView sampleLabel = findFirstTextView(sampleKey);
         if (sampleLabel != null) {
@@ -434,6 +728,23 @@ public final class GboardArabicPcRuntime {
             targetLabel.setTextColor(Color.WHITE);
             targetLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
         }
+    }
+
+    private static Drawable createFallbackKeyPillDrawable(View sampleKey) {
+        TextView sampleLabel = findFirstTextView(sampleKey);
+        boolean darkTheme = true;
+        if (sampleLabel != null) {
+            int color = sampleLabel.getCurrentTextColor();
+            double luminance = 0.299 * Color.red(color)
+                    + 0.587 * Color.green(color)
+                    + 0.114 * Color.blue(color);
+            darkTheme = luminance > 128.0;
+        }
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setShape(GradientDrawable.RECTANGLE);
+        drawable.setCornerRadius(dpToPx(sampleKey.getContext(), 6f));
+        drawable.setColor(darkTheme ? Color.parseColor("#2B2E36") : Color.WHITE);
+        return drawable;
     }
 
     private static void restoreInjectedKeyVisibility(View injectedKey, View sampleKey) {
@@ -453,10 +764,7 @@ public final class GboardArabicPcRuntime {
         ViewGroup.LayoutParams src = sampleKey.getLayoutParams();
         if (src instanceof LinearLayout.LayoutParams srcLp) {
             float weight = srcLp.weight > 0f ? srcLp.weight : 1f;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    srcLp.width == 0 ? 0 : 0,
-                    srcLp.height,
-                    weight);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, srcLp.height, weight);
             lp.setMargins(srcLp.leftMargin, srcLp.topMargin, srcLp.rightMargin, srcLp.bottomMargin);
             lp.gravity = srcLp.gravity;
             return lp;
@@ -487,8 +795,7 @@ public final class GboardArabicPcRuntime {
             return;
         }
         int arrowColor = resolveThemeLabelColor(group);
-        int marginPx = (int) TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, 12f, group.getResources().getDisplayMetrics());
+        int marginPx = dpToPx(group.getContext(), 12f);
 
         TextView leftArrow = group.findViewWithTag(TAG_SPACE_ARROW_LEFT);
         if (leftArrow == null) {
@@ -628,7 +935,7 @@ public final class GboardArabicPcRuntime {
                         }
                     }
                 } catch (Throwable ignored) {
-                    // ignore individual key inspection failures
+                    // ignore
                 }
             }
         }
@@ -659,6 +966,35 @@ public final class GboardArabicPcRuntime {
             }
         }
         return digitCount >= 8;
+    }
+
+    private static boolean isBottomArabicAlphaRow(
+            LinearLayout row,
+            GboardArabicPcRuntimeSupport.ReflectionHandles handles) {
+        int hits = 0;
+        boolean hasDel = false;
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View child = row.getChildAt(i);
+            if (!isSoftKeyView(child)) {
+                continue;
+            }
+            if (VIEW_NAME_DEL.equals(safeResourceEntryName(child))) {
+                hasDel = true;
+            }
+            try {
+                Object metadata = handles.softKeyMetadataField.get(child);
+                String text = handles.extractPressPayload(metadata);
+                if (text == null) {
+                    text = handles.extractPrimaryLabel(metadata);
+                }
+                if ("ر".equals(text) || "و".equals(text) || "ز".equals(text) || "ظ".equals(text)) {
+                    hits++;
+                }
+            } catch (Throwable ignored) {
+                // ignore
+            }
+        }
+        return hits >= 3 || (hasDel && hits >= 2);
     }
 
     private static boolean isSingleDigit(String text) {
@@ -712,19 +1048,19 @@ public final class GboardArabicPcRuntime {
         return null;
     }
 
-    private static Drawable findKeyBackgroundDrawable(View view) {
-        if (view.getBackground() != null) {
-            return view.getBackground();
+    private static Drawable findDeepKeyBackgroundDrawable(View view) {
+        if (view == null) {
+            return null;
         }
         if (view instanceof ViewGroup group) {
             for (int i = 0; i < group.getChildCount(); i++) {
-                View child = group.getChildAt(i);
-                if (child.getBackground() != null) {
-                    return child.getBackground();
+                Drawable childBg = findDeepKeyBackgroundDrawable(group.getChildAt(i));
+                if (childBg != null) {
+                    return childBg;
                 }
             }
         }
-        return null;
+        return view.getBackground();
     }
 
     private static TextView findFirstTextView(View view) {
@@ -789,6 +1125,11 @@ public final class GboardArabicPcRuntime {
         }
     }
 
+    private static int dpToPx(Context context, float dp) {
+        return (int) TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, dp, context.getResources().getDisplayMetrics());
+    }
+
     private static void ensureNumberRowEnabledOnce(Context context) {
         if (context == null || !NUMBER_ROW_PREF_ENSURED.compareAndSet(false, true)) {
             return;
@@ -835,6 +1176,16 @@ public final class GboardArabicPcRuntime {
             this.visibility = visibility;
             this.weight = weight;
             this.width = width;
+        }
+    }
+
+    private static final class InjectedKeySpec {
+        final String primaryText;
+        final String longPressText;
+
+        InjectedKeySpec(String primaryText, String longPressText) {
+            this.primaryText = primaryText;
+            this.longPressText = longPressText;
         }
     }
 }

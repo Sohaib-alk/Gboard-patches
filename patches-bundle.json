@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-29T06:59:42",
-  "description": "### ✨ New Features\n\n* **Gboard:** **Arabic PC Layout & Input**: adds a Saudi Arabic PC layout with a pinned top number row (ذ 1 2 3 4 5 6 7 8 9 0 د) and 11-key Arabic rows, spacebar left/right swipe to switch languages, an option to hide the language switch (globe) key, direct 3-row large numpad from ?123 / ؟٣٢١ (with !?# opening symbols), and a toggle between English (0-9) and Arabic (٠-٩) numerals.\n* Preserves all existing features from upstream jasonwu1994/Gboard-patches.\n",
-  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.6.0/patches-4.6.0.mpp",
+  "created_at": "2026-11-29T07:25:06",
+  "description": "### 🐛 Bug Fixes & Improvements (v4.6.1)\n\n* **Arabic PC Layout & Input:** fixed taps & long-presses on injected keys (ذ, د, ئ, لا) by intercepting touches directly in SoftKeyboardView.dispatchTouchEvent before Gboard consumes them.\n* **Arabic PC Layout & Input:** styled injected keys with matching rounded keycap pills.\n* **Arabic PC Layout & Input:** fixed Row 4 alignment & missing ئ / لا keys (ئ ء ؤ ر لا ى ة و ز ظ ⌫) and reset weightSum so every row stretches cleanly across 100% width.\n* **Arabic PC Layout & Input:** fixed spacebar left/right horizontal swipe to reliably cancel Gboard cursor-glide and dispatch native SWITCH_TO_NEXT_LANGUAGE (-10011) to switch languages.\n",
+  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.6.1/patches-4.6.1.mpp",
   "signature_download_url": "",
-  "version": "4.6.0"
+  "version": "4.6.1"
 }
