@@ -291,19 +291,11 @@ public final class GboardArabicPcRuntime {
                     ? null
                     : GboardArabicPcRuntimeSupport.reflectionHandles(classLoader);
 
-            // 1. Protect spacebar & its parent clusters from ever collapsing, and hide/restore globe key safely
+            // 1. Always keep spacebar visible; globe key visibility is handled natively via Gboard's
+            //    own 'show_language_switch_key' preference (no manual View.GONE conflict!)
             if (VIEW_NAME_SPACE.equals(viewEntryName)) {
                 restoreHiddenView(softKeyView);
                 ensureSpacebarAndClustersVisible(softKeyView);
-            } else {
-                boolean isGlobeKey = isGlobeSoftKey(viewEntryName);
-                if (isGlobeKey) {
-                    if (settings != null && settings.hideGlobeKey) {
-                        hideGlobeViewSafely(softKeyView);
-                    } else {
-                        restoreHiddenView(softKeyView);
-                    }
-                }
             }
 
             // 2. Optional: Spacebar swipe arrows (works on ANY layout)
@@ -1394,7 +1386,7 @@ public final class GboardArabicPcRuntime {
             SharedPreferences preferences = GboardArabicPcSettings.preferences(view.getContext());
             GboardArabicPcSettings.ensureDefaults(preferences);
             GboardArabicPcSettings.SettingsSnapshot loaded =
-                    GboardArabicPcSettings.readSnapshot(preferences, now);
+                    GboardArabicPcSettings.readSnapshot(view.getContext(), preferences, now);
             cachedSettingsSnapshot = loaded;
             return loaded;
         }

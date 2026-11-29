@@ -82,6 +82,10 @@ public final class GboardArabicPcSettings {
                 DEFAULT_SPACEBAR_LANGUAGE_SWIPE);
     }
 
+    public static boolean readHideGlobeKey(Context context) {
+        return !readNativeLanguageSwitchKeyPref(context);
+    }
+
     public static boolean readHideGlobeKey(SharedPreferences preferences) {
         return readBoolean(preferences, PREF_KEY_HIDE_GLOBE_KEY, DEFAULT_HIDE_GLOBE_KEY);
     }
@@ -137,6 +141,24 @@ public final class GboardArabicPcSettings {
         syncNativeLanguageSwitchKeyPref(context, !value);
     }
 
+    private static boolean readNativeLanguageSwitchKeyPref(Context context) {
+        if (context == null) {
+            return true;
+        }
+        try {
+            Context appContext = context.getApplicationContext();
+            Context target = appContext != null ? appContext : context;
+            SharedPreferences defaultPrefs = target.getSharedPreferences(
+                    target.getPackageName() + "_preferences", Context.MODE_PRIVATE);
+            if (defaultPrefs != null) {
+                return defaultPrefs.getBoolean("show_language_switch_key", true);
+            }
+        } catch (Throwable ignored) {
+            // fall through
+        }
+        return true;
+    }
+
     private static void syncNativeLanguageSwitchKeyPref(Context context, boolean showGlobeKey) {
         if (context == null) {
             return;
@@ -144,6 +166,22 @@ public final class GboardArabicPcSettings {
         try {
             Context appContext = context.getApplicationContext();
             Context target = appContext != null ? appContext : context;
+            // First try Gboard's live Preferences singleton (qvt.I(ctx).f(key, bool)) so listeners update immediately
+            try {
+                ClassLoader cl = target.getClassLoader();
+                if (cl != null) {
+                    Class<?> prefsClass = Class.forName("qvt", false, cl);
+                    Object prefsInstance = prefsClass.getDeclaredMethod("I", Context.class)
+                            .invoke(null, target);
+                    if (prefsInstance != null) {
+                        prefsClass.getDeclaredMethod("f", String.class, boolean.class)
+                                .invoke(prefsInstance, "show_language_switch_key", showGlobeKey);
+                        return;
+                    }
+                }
+            } catch (Throwable ignored) {
+                // fall back to direct SharedPreferences write
+            }
             SharedPreferences defaultPrefs = target.getSharedPreferences(
                     target.getPackageName() + "_preferences", Context.MODE_PRIVATE);
             if (defaultPrefs != null) {
@@ -200,21 +238,24 @@ public final class GboardArabicPcSettings {
                 .putBoolean(PREF_KEY_SHOW_WAW_HAMZA, DEFAULT_SHOW_WAW_HAMZA)
                 .putBoolean(PREF_KEY_SHOW_HAMZA, DEFAULT_SHOW_HAMZA)
                 .apply();
+        syncNativeLanguageSwitchKeyPref(context, !DEFAULT_HIDE_GLOBE_KEY);
         GboardArabicPcRuntime.invalidateSettingsCache();
     }
 
     public static SettingsSnapshot readSnapshot(Context context) {
         SharedPreferences preferences = preferences(context);
         ensureDefaults(preferences);
-        return readSnapshot(preferences, 0L);
+        return readSnapshot(context, preferences, 0L);
     }
 
-    static SettingsSnapshot readSnapshot(SharedPreferences preferences, long loadedAtElapsedMs) {
+    static SettingsSnapshot readSnapshot(Context context, SharedPreferences preferences,
+            long loadedAtElapsedMs) {
+        boolean hideGlobe = readHideGlobeKey(context);
         if (preferences == null) {
             return new SettingsSnapshot(
                     loadedAtElapsedMs,
                     DEFAULT_SPACEBAR_LANGUAGE_SWIPE,
-                    DEFAULT_HIDE_GLOBE_KEY,
+                    hideGlobe,
                     DEFAULT_DIRECT_NUMPAD,
                     DEFAULT_NUMERAL_MODE,
                     DEFAULT_SHOW_LAM_ALEF,
@@ -225,7 +266,7 @@ public final class GboardArabicPcSettings {
         return new SettingsSnapshot(
                 loadedAtElapsedMs,
                 readSpacebarLanguageSwipe(preferences),
-                readHideGlobeKey(preferences),
+                hideGlobe,
                 readDirectNumpad(preferences),
                 readNumeralMode(preferences),
                 readShowLamAlef(preferences),
