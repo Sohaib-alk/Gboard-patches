@@ -238,8 +238,10 @@ final class GboardArabicPcRuntimeSupport {
                 Object originalPayload = entryPayloadField.get(firstEntry);
                 Object newPayload;
                 if (originalPayload instanceof CharSequence) {
+                    GboardArabicPcRuntime.noteSwitchKeyboardPayloadType(true);
                     newPayload = "digit";
                 } else {
+                    GboardArabicPcRuntime.noteSwitchKeyboardPayloadType(false);
                     newPayload = keyboardTypeFactory.invoke(null, "digit");
                     if (newPayload == null) {
                         newPayload = "digit";
@@ -252,7 +254,7 @@ final class GboardArabicPcRuntimeSupport {
                 Object updatedEntries = Array.newInstance(actionEntryClass, entries.length);
                 System.arraycopy(entries, 0, updatedEntries, 0, entries.length);
                 Array.set(updatedEntries, 0, entryConstructor.newInstance(
-                        keycode, intention, newPayload, Integer.MAX_VALUE));
+                        SWITCH_KEYBOARD_KEYCODE, intention, newPayload, Integer.MAX_VALUE));
                 setActionEntriesMethod.invoke(actionBuilder, updatedEntries);
                 Object patchedAction = buildActionMethod.invoke(actionBuilder);
                 if (patchedAction != null) {
@@ -365,11 +367,27 @@ final class GboardArabicPcRuntimeSupport {
         }
 
         boolean dispatchSwitchToNextLanguage(InputMethodService ime) throws Throwable {
+            return dispatchKeyDataEvent(ime, SWITCH_TO_NEXT_LANGUAGE_KEYCODE, null);
+        }
+
+        boolean dispatchSwitchToDigitKeyboard(InputMethodService ime, boolean useStringPayload)
+                throws Throwable {
+            Object payload = useStringPayload
+                    ? "digit"
+                    : keyboardTypeFactory.invoke(null, "digit");
+            if (payload == null) {
+                payload = "digit";
+            }
+            return dispatchKeyDataEvent(ime, SWITCH_KEYBOARD_KEYCODE, payload);
+        }
+
+        private boolean dispatchKeyDataEvent(InputMethodService ime, int keycode, Object payload)
+                throws Throwable {
             if (ime == null) {
                 return false;
             }
             Object keyData = entryConstructor.newInstance(
-                    SWITCH_TO_NEXT_LANGUAGE_KEYCODE, null, null, Integer.MAX_VALUE);
+                    keycode, null, payload, Integer.MAX_VALUE);
             Object event = null;
             if (eventFactoryFromKeyDataMethod != null) {
                 event = eventFactoryFromKeyDataMethod.invoke(null, keyData);

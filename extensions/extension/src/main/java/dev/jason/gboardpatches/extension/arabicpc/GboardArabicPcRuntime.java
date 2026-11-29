@@ -45,6 +45,7 @@ public final class GboardArabicPcRuntime {
 
     private static final String VIEW_NAME_SWITCH_TO_NEXT_LANGUAGE =
             "key_pos_switch_to_next_language";
+    private static final String VIEW_NAME_SWITCH_TO_SYMBOL = "key_pos_switch_to_symbol";
     private static final String VIEW_NAME_QWERTY_GLOBE = "key_pos_qwerty_globe";
     private static final String VIEW_NAME_SPACE = "key_pos_space";
     private static final String VIEW_NAME_DEL = "key_pos_del";
@@ -79,8 +80,14 @@ public final class GboardArabicPcRuntime {
     private static float spaceDownX;
     private static float spaceDownY;
     private static boolean dispatchingSyntheticCancel;
+    private static boolean directNumpadTouchActive;
+    private static volatile boolean switchKeyboardUsesStringPayload;
 
     private GboardArabicPcRuntime() {
+    }
+
+    static void noteSwitchKeyboardPayloadType(boolean usesString) {
+        switchKeyboardUsesStringPayload = usesString;
     }
 
     public static void invalidateSettingsCache() {
@@ -152,6 +159,25 @@ public final class GboardArabicPcRuntime {
                     target.setPressed(false);
                     target.setAlpha(1f);
                     activeInjectedKey = null;
+                    return true;
+                }
+            }
+
+            // 1.5. Optional: direct 3-row numpad from bottom-left ?123/؟٣٢١ (always opens 'digit',
+            // never depends on Gboard's last-selected symbol/digit memory!)
+            if (settings != null && settings.directNumpad) {
+                if (action == MotionEvent.ACTION_DOWN) {
+                    View switchKey = findHitAlphabetNumbersSwitchKey(keyboardView, event);
+                    if (switchKey != null) {
+                        directNumpadTouchActive = true;
+                        keyboardView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        dispatchDirectDigitKeyboard(keyboardView);
+                        return true;
+                    }
+                } else if (directNumpadTouchActive) {
+                    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        directNumpadTouchActive = false;
+                    }
                     return true;
                 }
             }
@@ -351,6 +377,73 @@ public final class GboardArabicPcRuntime {
         }
         spaceTracking = false;
         spaceSwiped = false;
+        directNumpadTouchActive = false;
+    }
+
+    private static View findHitAlphabetNumbersSwitchKey(View keyboardView, MotionEvent event) {
+        if (!(keyboardView instanceof ViewGroup group)) {
+            return null;
+        }
+        // Only intercept on alphabet keyboards (must have a spacebar in bottom row)
+        View spacebar = findSpacebarView(keyboardView);
+        if (spacebar == null) {
+            return null;
+        }
+        View switchKey = findViewByEntryName(group, VIEW_NAME_SWITCH_TO_SYMBOL);
+        if (switchKey == null || switchKey.getVisibility() != View.VISIBLE) {
+            return null;
+        }
+        if (!isFirstChildInRow(switchKey)) {
+            return null;
+        }
+        if (!isPointInsideView(keyboardView, switchKey, event.getX(), event.getY())) {
+            return null;
+        }
+        // Exclude if label is a numpad/symbols label (#, !, =, <) or ABC/أبج return key
+        try {
+            ClassLoader cl = keyboardView.getClass().getClassLoader();
+            if (cl != null) {
+                GboardArabicPcRuntimeSupport.ReflectionHandles handles =
+                        GboardArabicPcRuntimeSupport.reflectionHandles(cl);
+                Object metadata = handles.softKeyMetadataField.get(switchKey);
+                String label = handles.extractPrimaryLabel(metadata);
+                if (isNumpadToSymbolsSwitchLabel(label) || isReturnToAlphabetLabel(label)) {
+                    return null;
+                }
+            }
+        } catch (Throwable ignored) {
+            // proceed with hit
+        }
+        return switchKey;
+    }
+
+    private static boolean isReturnToAlphabetLabel(String label) {
+        if (label == null || label.isEmpty()) {
+            return false;
+        }
+        String trimmed = label.trim();
+        return "ABC".equalsIgnoreCase(trimmed)
+                || "أبج".equals(trimmed)
+                || "ابج".equals(trimmed);
+    }
+
+    private static void dispatchDirectDigitKeyboard(View keyboardView) {
+        InputMethodService ime = activeImeRef.get();
+        if (ime == null) {
+            return;
+        }
+        try {
+            ClassLoader classLoader = keyboardView.getClass().getClassLoader();
+            if (classLoader != null) {
+                GboardArabicPcRuntimeSupport.ReflectionHandles handles =
+                        GboardArabicPcRuntimeSupport.reflectionHandles(classLoader);
+                if (!handles.dispatchSwitchToDigitKeyboard(ime, switchKeyboardUsesStringPayload)) {
+                    handles.dispatchSwitchToDigitKeyboard(ime, !switchKeyboardUsesStringPayload);
+                }
+            }
+        } catch (Throwable throwable) {
+            Log.w(TAG, "Direct digit keyboard dispatch failed", throwable);
+        }
     }
 
     private static void cancelGboardTouch(View keyboardView, MotionEvent source) {
