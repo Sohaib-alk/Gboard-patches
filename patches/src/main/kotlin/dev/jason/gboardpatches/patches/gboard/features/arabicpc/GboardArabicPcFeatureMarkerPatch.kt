@@ -16,6 +16,28 @@ internal val gboardArabicPcFeatureMarkerPatch = resourcePatch(
         applyFeatureMarker(ARABIC_PC_FEATURE_MARKER_NAME)
         addArabicPcVariantString()
         addArabicPcVariantToAllArabicImes()
+        addArabicPcVariantToKeymappingConditionXmls()
+    }
+}
+
+private fun ResourcePatchContext.addArabicPcVariantToKeymappingConditionXmls() {
+    for (xmlPath in ARABIC_KEYMAPPING_CONDITION_XML_PATHS) {
+        runCatching {
+            document(xmlPath).use { doc ->
+                val allElements = doc.getElementsByTagName("*")
+                for (i in 0 until allElements.length) {
+                    val el = allElements.item(i) as? Element ?: continue
+                    val variantAttr = el.getAttribute("variant")
+                    if (variantAttr.isNullOrEmpty() || variantAttr.contains(ARABIC_PC_VARIANT_ID)) {
+                        continue
+                    }
+                    val tokens = variantAttr.split('|')
+                    if ("arabic" in tokens) {
+                        el.setAttribute("variant", "$variantAttr|$ARABIC_PC_VARIANT_ID")
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -89,4 +111,14 @@ private val ARABIC_IME_XML_PATHS = listOf(
     "res/sFu1.xml",
     "res/wpS.xml",
     "res/xKx.xml",
+)
+
+// Shared Gboard keymapping/popup condition XMLs that match variant="arabic" or
+// variant="arabic|arabic_two..." (punctuation popup on period key, comma key, top number row, etc.)
+private val ARABIC_KEYMAPPING_CONDITION_XML_PATHS = listOf(
+    "res/KaT.xml",
+    "res/-7f.xml",
+    "res/-Vg.xml",
+    "res/Q1x.xml",
+    "res/hds.xml",
 )
