@@ -38,30 +38,28 @@ private fun ResourcePatchContext.addArabicPcVariantString() {
 
 private fun ResourcePatchContext.addArabicPcVariantToAllArabicImes() {
     for (xmlPath in ARABIC_IME_XML_PATHS) {
-        val file = this[xmlPath, false]
-        if (!file.exists()) {
-            continue
-        }
-        document(xmlPath).use { doc ->
-            val imeElements = doc.getElementsByTagName("ime")
-            for (i in 0 until imeElements.length) {
-                val ime = imeElements.item(i) as? Element ?: continue
-                val includes = ime.childElements("include").toList()
-                val alreadyAdded = includes.any {
-                    it.getAttribute("variant") == ARABIC_PC_VARIANT_ID
-                }
-                if (alreadyAdded) {
-                    continue
-                }
-                val baseArabic = includes.firstOrNull {
-                    it.getAttribute("variant") == "arabic"
-                } ?: continue
+        runCatching {
+            document(xmlPath).use { doc ->
+                val imeElements = doc.getElementsByTagName("ime")
+                for (i in 0 until imeElements.length) {
+                    val ime = imeElements.item(i) as? Element ?: continue
+                    val includes = ime.childElements("include").toList()
+                    val alreadyAdded = includes.any {
+                        it.getAttribute("variant") == ARABIC_PC_VARIANT_ID
+                    }
+                    if (alreadyAdded) {
+                        continue
+                    }
+                    val baseArabic = includes.firstOrNull {
+                        it.getAttribute("variant") == "arabic"
+                    } ?: continue
 
-                val pcInclude = baseArabic.cloneNode(true) as Element
-                pcInclude.setAttribute("variant", ARABIC_PC_VARIANT_ID)
-                pcInclude.setAttribute("variant_label", "@string/$ARABIC_PC_VARIANT_STRING_NAME")
-                pcInclude.setAttribute("variant_name_mandatory", "true")
-                ime.appendChild(pcInclude)
+                    val pcInclude = baseArabic.cloneNode(true) as Element
+                    pcInclude.setAttribute("variant", ARABIC_PC_VARIANT_ID)
+                    pcInclude.setAttribute("variant_label", "@string/$ARABIC_PC_VARIANT_STRING_NAME")
+                    pcInclude.setAttribute("variant_name_mandatory", "true")
+                    ime.appendChild(pcInclude)
+                }
             }
         }
     }
