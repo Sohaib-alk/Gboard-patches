@@ -1,6 +1,10 @@
 package dev.jason.gboardpatches.extension.arabicpc;
 
+import android.content.Context;
+import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
+import android.view.LayoutInflater;
+import android.view.View;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -97,6 +101,7 @@ final class GboardArabicPcRuntimeSupport {
         final List<Field> imeDefStringFields;
         final Field imeDefKeyboardGroupField;
         final List<Field> keyboardGroupStringFields;
+        final Method styledLayoutInflaterApplyMethod;
 
         ReflectionHandles(ClassLoader classLoader) throws Throwable {
             Class<?> softKeyViewClass = resolve(classLoader, SOFT_KEY_VIEW_CLASS);
@@ -131,6 +136,14 @@ final class GboardArabicPcRuntimeSupport {
                 }
             }
             this.imeDelegateGetImeDefMethod = getImeDef;
+            Method applyThemeMethod = null;
+            try {
+                Class<?> styledInflaterClass = resolve(classLoader, "rno");
+                applyThemeMethod = method(styledInflaterClass, "j", View.class);
+            } catch (Throwable ignored) {
+                // resolved dynamically if class name differs
+            }
+            this.styledLayoutInflaterApplyMethod = applyThemeMethod;
 
             softKeyMetadataField = field(softKeyViewClass, "e");
             softKeyBindTokenField = field(softKeyViewClass, SOFT_KEY_BIND_TOKEN_FIELD);
@@ -436,6 +449,125 @@ final class GboardArabicPcRuntimeSupport {
 
         boolean dispatchSwitchToNextLanguage(InputMethodService ime) throws Throwable {
             return dispatchKeyDataEvent(ime, SWITCH_TO_NEXT_LANGUAGE_KEYCODE, null);
+        }
+
+        boolean applyNativeThemeStyle(View view, Context context) {
+            if (view == null || context == null) {
+                return false;
+            }
+            try {
+                LayoutInflater inflater = LayoutInflater.from(context);
+                if (inflater == null) {
+                    return false;
+                }
+                if (styledLayoutInflaterApplyMethod != null
+                        && styledLayoutInflaterApplyMethod.getDeclaringClass().isInstance(inflater)) {
+                    styledLayoutInflaterApplyMethod.invoke(inflater, view);
+                    return view.getBackground() != null;
+                }
+                for (Method m : inflater.getClass().getDeclaredMethods()) {
+                    if (m.getParameterCount() == 1
+                            && m.getParameterTypes()[0] == View.class
+                            && m.getReturnType() == void.class) {
+                        m.setAccessible(true);
+                        m.invoke(inflater, view);
+                        if (view.getBackground() != null) {
+                            return true;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+                // fall back to cloning drawable
+            }
+            return false;
+        }
+
+        static Drawable cloneKeytopDrawable(Drawable source, Context context) {
+            if (source == null || context == null) {
+                return null;
+            }
+            try {
+                if (source.getConstantState() != null) {
+                    return source.getConstantState().newDrawable(context.getResources()).mutate();
+                }
+            } catch (Throwable ignored) {
+                // fall through to reflective clone
+            }
+            try {
+                return cloneThemeDrawableReflectively(source, context);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+
+        private static Drawable cloneThemeDrawableReflectively(
+                Drawable source, Context context) throws Throwable {
+            if (source instanceof android.graphics.drawable.InsetDrawable inset) {
+                Drawable inner = inset.getDrawable();
+                Drawable clonedInner = cloneThemeDrawableReflectively(inner, context);
+                if (clonedInner == null) {
+                    return null;
+                }
+                android.graphics.Rect pad = new android.graphics.Rect();
+                inset.getPadding(pad);
+                return new android.graphics.drawable.InsetDrawable(
+                        clonedInner, pad.left, pad.top, pad.right, pad.bottom);
+            }
+            Class<?> cls = source.getClass();
+            String name = cls.getName();
+            if ("roq".equals(name)) {
+                Field aField = field(cls, "a");
+                Field bField = field(cls, "b");
+                Method getDrawable = Drawable.class.isAssignableFrom(cls)
+                        ? android.graphics.drawable.DrawableWrapper.class.getMethod("getDrawable")
+                        : null;
+                Drawable inner = getDrawable != null ? (Drawable) getDrawable.invoke(source) : null;
+                Drawable clonedInner = cloneThemeDrawableReflectively(inner, context);
+                if (clonedInner == null) {
+                    return null;
+                }
+                Constructor<?> ctor = constructor(cls, Drawable.class, int.class, int.class);
+                return (Drawable) ctor.newInstance(
+                        clonedInner, aField.getInt(source), bField.getInt(source));
+            }
+            if ("rqj".equals(name)) {
+                Constructor<?> ctor = constructor(cls);
+                Drawable copy = (Drawable) ctor.newInstance();
+                for (String fieldName : new String[] { "b", "c", "d", "e", "f", "g" }) {
+                    Field f = field(cls, fieldName);
+                    f.set(copy, f.get(source));
+                }
+                Field hField = field(cls, "h");
+                hField.setBoolean(copy, true);
+                return copy;
+            }
+            if ("rom".equals(name)) {
+                Field kField = field(cls, "k");
+                android.graphics.Rect rect = (android.graphics.Rect) kField.get(source);
+                Constructor<?> ctor = constructor(
+                        cls, Context.class, android.graphics.Rect.class, boolean.class);
+                Drawable copy = (Drawable) ctor.newInstance(
+                        context, new android.graphics.Rect(rect), false);
+                for (String fieldName : new String[] { "g", "h", "i" }) {
+                    Field f = field(cls, fieldName);
+                    f.set(copy, f.get(source));
+                }
+                Field bField = field(cls, "b");
+                Object srcGrad = bField.get(source);
+                Object dstGrad = bField.get(copy);
+                if (srcGrad instanceof android.graphics.drawable.GradientDrawable sg
+                        && dstGrad instanceof android.graphics.drawable.GradientDrawable dg
+                        && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    dg.setColor(sg.getColor());
+                }
+                Field jField = field(cls, "j");
+                jField.setBoolean(copy, true);
+                return copy;
+            }
+            if (source.getConstantState() != null) {
+                return source.getConstantState().newDrawable(context.getResources()).mutate();
+            }
+            return null;
         }
 
         boolean dispatchSwitchToDigitKeyboard(InputMethodService ime, boolean useStringPayload)

@@ -2,8 +2,6 @@ package dev.jason.gboardpatches.extension.arabicpc;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -550,11 +548,38 @@ public final class GboardArabicPcRuntime {
     private static View findHitInjectedKey(View keyboardView, MotionEvent event) {
         float x = event.getX();
         float y = event.getY();
+        if (!(keyboardView instanceof ViewGroup root)) {
+            return null;
+        }
         for (String tag : ALL_INJECTED_TAGS) {
-            View candidate = keyboardView.findViewWithTag(tag);
+            View candidate = findInjectedKeyByTag(root, tag);
             if (candidate != null && candidate.getVisibility() == View.VISIBLE
                     && isPointInsideView(keyboardView, candidate, x, y)) {
                 return candidate;
+            }
+        }
+        return null;
+    }
+
+    private static View findInjectedKeyByTag(ViewGroup parent, String targetTag) {
+        if (parent == null || targetTag == null) {
+            return null;
+        }
+        int count = parent.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = parent.getChildAt(i);
+            InjectedKeySpec spec = INJECTED_SPECS.get(child);
+            if (spec != null && targetTag.equals(spec.tag)) {
+                return child;
+            }
+            if (targetTag.equals(child.getTag())) {
+                return child;
+            }
+            if (child instanceof ViewGroup sub) {
+                View found = findInjectedKeyByTag(sub, targetTag);
+                if (found != null) {
+                    return found;
+                }
             }
         }
         return null;
@@ -903,7 +928,7 @@ public final class GboardArabicPcRuntime {
     }
 
     private static void hideInjectedKeyInRow(LinearLayout row, String tag) {
-        View existing = row.findViewWithTag(tag);
+        View existing = findInjectedKeyByTag(row, tag);
         if (existing != null && existing.getVisibility() != View.GONE) {
             existing.setVisibility(View.GONE);
             if (existing.getLayoutParams() instanceof LinearLayout.LayoutParams lp) {
@@ -915,7 +940,7 @@ public final class GboardArabicPcRuntime {
 
     private static void cleanupInjectedKeysInRoot(ViewGroup root) {
         for (String tag : ALL_INJECTED_TAGS) {
-            View view = root.findViewWithTag(tag);
+            View view = findInjectedKeyByTag(root, tag);
             if (view != null && view.getVisibility() != View.GONE) {
                 view.setVisibility(View.GONE);
                 if (view.getLayoutParams() instanceof LinearLayout.LayoutParams lp) {
@@ -947,14 +972,15 @@ public final class GboardArabicPcRuntime {
             String primaryText,
             String longPressText,
             String tag) {
-        View existing = row.findViewWithTag(tag);
+        View existing = findInjectedKeyByTag(row, tag);
         if (existing == null) {
             View created = buildInjectedKeyView(row.getContext(), sampleKey, primaryText,
                     longPressText, tag);
             int clamped = Math.max(0, Math.min(desiredIndex, row.getChildCount()));
             row.addView(created, clamped, createMatchingKeyLayoutParams(sampleKey));
+            applyGboardKeytopStyle(created, sampleKey);
         } else {
-            INJECTED_SPECS.put(existing, new InjectedKeySpec(primaryText, longPressText));
+            INJECTED_SPECS.put(existing, new InjectedKeySpec(tag, primaryText, longPressText));
             styleInjectedKeyFromSample(existing, sampleKey);
             restoreInjectedKeyVisibility(existing, sampleKey);
             int currentIndex = row.indexOfChild(existing);
@@ -982,15 +1008,10 @@ public final class GboardArabicPcRuntime {
             String longPressText,
             String tag) {
         FrameLayout outer = new FrameLayout(context);
-        outer.setTag(tag);
+        Object sampleCssTag = sampleKey.getTag();
+        outer.setTag(sampleCssTag instanceof String ? sampleCssTag : ".keytop.with-popup");
         outer.setClickable(false);
         outer.setFocusable(false);
-
-        FrameLayout pill = new FrameLayout(context);
-        FrameLayout.LayoutParams pillLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT);
-        outer.addView(pill, pillLp);
 
         TextView label = new TextView(context);
         label.setText(primaryText);
@@ -1000,59 +1021,68 @@ public final class GboardArabicPcRuntime {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER);
-        pill.addView(label, textLp);
+        outer.addView(label, textLp);
 
-        INJECTED_SPECS.put(outer, new InjectedKeySpec(primaryText, longPressText));
+        INJECTED_SPECS.put(outer, new InjectedKeySpec(tag, primaryText, longPressText));
         styleInjectedKeyFromSample(outer, sampleKey);
         return outer;
+    }
+
+    private static void applyGboardKeytopStyle(View injectedKey, View sampleKey) {
+        try {
+            ClassLoader cl = sampleKey.getClass().getClassLoader();
+            if (cl != null) {
+                GboardArabicPcRuntimeSupport.ReflectionHandles handles =
+                        GboardArabicPcRuntimeSupport.reflectionHandles(cl);
+                if (handles.applyNativeThemeStyle(injectedKey, sampleKey.getContext())) {
+                    syncInjectedTextStyle(injectedKey, sampleKey);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+            // fall through to cloning sample keytop drawable
+        }
+        styleInjectedKeyFromSample(injectedKey, sampleKey);
     }
 
     private static void styleInjectedKeyFromSample(View injectedKey, View sampleKey) {
         if (!(injectedKey instanceof FrameLayout outer) || outer.getChildCount() == 0) {
             return;
         }
-        View pillView = outer.getChildAt(0);
-        if (!(pillView instanceof FrameLayout pill) || pill.getChildCount() == 0) {
-            return;
-        }
-        View labelView = pill.getChildAt(0);
-        if (!(labelView instanceof TextView targetLabel)) {
-            return;
-        }
-
         outer.setPadding(
                 sampleKey.getPaddingLeft(),
                 sampleKey.getPaddingTop(),
                 sampleKey.getPaddingRight(),
                 sampleKey.getPaddingBottom());
-
-        View bgHost = findDeepKeyBackgroundHost(sampleKey);
-        Drawable bg = bgHost != null ? bgHost.getBackground() : null;
-        if (bg != null && bg.getConstantState() != null) {
-            pill.setBackground(bg.getConstantState().newDrawable(
-                    sampleKey.getResources()).mutate());
-            if (bgHost != sampleKey
-                    && bgHost.getLayoutParams() instanceof ViewGroup.MarginLayoutParams srcMargin
-                    && pill.getLayoutParams() instanceof FrameLayout.LayoutParams dstMargin) {
-                dstMargin.setMargins(srcMargin.leftMargin, srcMargin.topMargin,
-                        srcMargin.rightMargin, srcMargin.bottomMargin);
-                pill.setLayoutParams(dstMargin);
-            } else if (pill.getLayoutParams() instanceof FrameLayout.LayoutParams dstMargin) {
-                dstMargin.setMargins(0, 0, 0, 0);
-                pill.setLayoutParams(dstMargin);
-            }
-            if (bgHost != sampleKey) {
-                pill.setPadding(bgHost.getPaddingLeft(), bgHost.getPaddingTop(),
-                        bgHost.getPaddingRight(), bgHost.getPaddingBottom());
-            } else {
-                pill.setPadding(0, 0, 0, 0);
-            }
-            pill.setAlpha(1f);
-        } else {
-            applySampledKeycapFallback(pill, sampleKey);
-            sampleKey.post(() -> applySampledKeycapFallback(pill, sampleKey));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            outer.setClipToOutline(sampleKey.getClipToOutline());
         }
 
+        if (outer.getBackground() == null) {
+            Drawable sampleBg = sampleKey.getBackground();
+            if (sampleBg == null) {
+                View bgHost = findDeepKeyBackgroundHost(sampleKey);
+                if (bgHost != null) {
+                    sampleBg = bgHost.getBackground();
+                }
+            }
+            Drawable cloned = GboardArabicPcRuntimeSupport.ReflectionHandles
+                    .cloneKeytopDrawable(sampleBg, sampleKey.getContext());
+            if (cloned != null) {
+                outer.setBackground(cloned);
+            } else {
+                outer.setBackground(createFallbackKeyPillDrawable(sampleKey));
+            }
+        }
+
+        syncInjectedTextStyle(outer, sampleKey);
+    }
+
+    private static void syncInjectedTextStyle(View injectedKey, View sampleKey) {
+        TextView targetLabel = findFirstTextView(injectedKey);
+        if (targetLabel == null) {
+            return;
+        }
         TextView sampleLabel = findPrimaryTextView(sampleKey);
         if (sampleLabel != null) {
             int color = sampleLabel.getCurrentTextColor();
@@ -1070,81 +1100,6 @@ public final class GboardArabicPcRuntime {
         }
     }
 
-    private static void applySampledKeycapFallback(FrameLayout pill, View sampleKey) {
-        if (pill == null || sampleKey == null) {
-            return;
-        }
-        int w = sampleKey.getWidth();
-        int h = sampleKey.getHeight();
-        if (w >= 16 && h >= 16) {
-            try {
-                Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-                Canvas canvas = new Canvas(bmp);
-                sampleKey.draw(canvas);
-
-                int midX = w / 2;
-                int midY = h / 2;
-                int topInset = 0;
-                for (int y = 0; y < midY; y++) {
-                    if (Color.alpha(bmp.getPixel(midX, y)) >= 180) {
-                        topInset = y;
-                        break;
-                    }
-                }
-                int bottomInset = 0;
-                for (int y = h - 1; y > midY; y--) {
-                    if (Color.alpha(bmp.getPixel(midX, y)) >= 180) {
-                        bottomInset = (h - 1) - y;
-                        break;
-                    }
-                }
-                int leftInset = 0;
-                for (int x = 0; x < midX; x++) {
-                    if (Color.alpha(bmp.getPixel(x, midY)) >= 180) {
-                        leftInset = x;
-                        break;
-                    }
-                }
-                int rightInset = 0;
-                for (int x = w - 1; x > midX; x--) {
-                    if (Color.alpha(bmp.getPixel(x, midY)) >= 180) {
-                        rightInset = (w - 1) - x;
-                        break;
-                    }
-                }
-
-                // Sample keycap fill color near top-left interior (away from centered label)
-                int sampleX = Math.min(w - 1, leftInset + Math.max(6, (w - leftInset - rightInset) / 5));
-                int sampleY = Math.min(h - 1, topInset + Math.max(6, (h - topInset - bottomInset) / 4));
-                int sampledColor = bmp.getPixel(sampleX, sampleY);
-                bmp.recycle();
-
-                if (Color.alpha(sampledColor) >= 120) {
-                    if (pill.getLayoutParams() instanceof FrameLayout.LayoutParams dstMargin) {
-                        dstMargin.setMargins(leftInset, topInset, rightInset, bottomInset);
-                        pill.setLayoutParams(dstMargin);
-                    }
-                    GradientDrawable drawable = new GradientDrawable();
-                    drawable.setShape(GradientDrawable.RECTANGLE);
-                    drawable.setCornerRadius(dpToPx(sampleKey.getContext(), 7f));
-                    drawable.setColor(sampledColor);
-                    pill.setBackground(drawable);
-                    pill.setAlpha(1f);
-                    return;
-                }
-            } catch (Throwable ignored) {
-                // fall back to theme-luminance guess
-            }
-        }
-        if (pill.getLayoutParams() instanceof FrameLayout.LayoutParams dstMargin) {
-            int hMargin = dpToPx(sampleKey.getContext(), 2f);
-            int vMargin = dpToPx(sampleKey.getContext(), 3f);
-            dstMargin.setMargins(hMargin, vMargin, hMargin, vMargin);
-            pill.setLayoutParams(dstMargin);
-        }
-        pill.setBackground(createFallbackKeyPillDrawable(sampleKey));
-    }
-
     private static Drawable createFallbackKeyPillDrawable(View sampleKey) {
         TextView sampleLabel = findFirstTextView(sampleKey);
         boolean darkTheme = true;
@@ -1158,7 +1113,7 @@ public final class GboardArabicPcRuntime {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setShape(GradientDrawable.RECTANGLE);
         drawable.setCornerRadius(dpToPx(sampleKey.getContext(), 6f));
-        drawable.setColor(darkTheme ? Color.parseColor("#2B2E36") : Color.WHITE);
+        drawable.setColor(darkTheme ? Color.parseColor("#4C4C4C") : Color.WHITE);
         return drawable;
     }
 
@@ -1614,10 +1569,12 @@ public final class GboardArabicPcRuntime {
     }
 
     private static final class InjectedKeySpec {
+        final String tag;
         final String primaryText;
         final String longPressText;
 
-        InjectedKeySpec(String primaryText, String longPressText) {
+        InjectedKeySpec(String tag, String primaryText, String longPressText) {
+            this.tag = tag;
             this.primaryText = primaryText;
             this.longPressText = longPressText;
         }
