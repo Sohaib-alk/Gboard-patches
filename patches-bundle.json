@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-29T14:44:41",
-  "description": "### ✨ Arabic Period Key Punctuation Popup Fix (v4.8.2)\n\n* **Arabic PC Layout & Input:** registers `arabic_pc_custom` alongside `arabic` in Gboard's shared punctuation popup and keymapping condition XMLs (`res/KaT.xml`, `res/-7f.xml`, `res/-Vg.xml`, `res/Q1x.xml`, `res/hds.xml`) so long-pressing the period (`.`) key in `العربية PC` shows the native Arabic punctuation symbols (`؟ ، ؛ !` etc.) instead of falling back to English symbols.\n",
-  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.8.2/patches-4.8.2.mpp",
+  "created_at": "2026-11-29T17:04:22",
+  "description": "### 🐛 Arabic PC: Hidden Period Key & Arabic Symbols Fix (v4.8.3)\n\n* **Arabic PC Layout & Input:** when Gboard's native setting that hides the period key is on, `العربية PC` now hides the period key like every other layout and keeps the Arabic punctuation (`، ؟ ؛`) instead of switching to English symbols.\n* **Root cause:** Gboard picks the bottom row, punctuation popups and symbol pages with conditions like `variant=\"arabic|arabic_two\"`. The PC variant was missing from most of them, so it fell back to the Latin branch whenever the period key was hidden. The patch now scans every keyboard XML in the APK (instead of a fixed list of obfuscated file names) and adds `arabic_pc_custom` wherever stock `arabic` is listed.\n\n* **Morphe metadata:** `patches-bundle.json`, `CHANGELOG.md` and `patches-list.json` on `main` are now published by the release workflow only after the `.mpp` is attached to the GitHub release, with `created_at` in UTC. Before, `main` could point Morphe at a release that did not exist yet, so update checks failed (\"Metadata N/A\"), the changelog stopped at 4.5.0 and the patch list stayed at 4.6.0.\n",
+  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.8.3/patches-4.8.3.mpp",
   "signature_download_url": "",
-  "version": "4.8.2"
+  "version": "4.8.3"
 }
