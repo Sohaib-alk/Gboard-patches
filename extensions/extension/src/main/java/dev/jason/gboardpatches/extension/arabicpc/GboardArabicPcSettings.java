@@ -160,7 +160,11 @@ public final class GboardArabicPcSettings {
     }
 
     private static void syncNativeLanguageSwitchKeyPref(Context context, boolean showGlobeKey) {
-        if (context == null) {
+        syncNativeBoolPref(context, "show_language_switch_key", showGlobeKey);
+    }
+
+    static void syncNativeBoolPref(Context context, String key, boolean value) {
+        if (context == null || key == null) {
             return;
         }
         try {
@@ -175,7 +179,7 @@ public final class GboardArabicPcSettings {
                             .invoke(null, target);
                     if (prefsInstance != null) {
                         prefsClass.getDeclaredMethod("f", String.class, boolean.class)
-                                .invoke(prefsInstance, "show_language_switch_key", showGlobeKey);
+                                .invoke(prefsInstance, key, value);
                         return;
                     }
                 }
@@ -185,7 +189,7 @@ public final class GboardArabicPcSettings {
             SharedPreferences defaultPrefs = target.getSharedPreferences(
                     target.getPackageName() + "_preferences", Context.MODE_PRIVATE);
             if (defaultPrefs != null) {
-                defaultPrefs.edit().putBoolean("show_language_switch_key", showGlobeKey).apply();
+                defaultPrefs.edit().putBoolean(key, value).apply();
             }
         } catch (Throwable ignored) {
             // best effort
@@ -204,7 +208,7 @@ public final class GboardArabicPcSettings {
         preferences.edit()
                 .putString(PREF_KEY_NUMERAL_MODE, normalizeNumeralMode(value))
                 .apply();
-        GboardArabicPcRuntime.invalidateSettingsCache();
+        GboardArabicPcRuntime.refreshActiveKeyboardNow();
     }
 
     public static void writeShowLamAlef(Context context, boolean value) {
@@ -239,7 +243,7 @@ public final class GboardArabicPcSettings {
                 .putBoolean(PREF_KEY_SHOW_HAMZA, DEFAULT_SHOW_HAMZA)
                 .apply();
         syncNativeLanguageSwitchKeyPref(context, !DEFAULT_HIDE_GLOBE_KEY);
-        GboardArabicPcRuntime.invalidateSettingsCache();
+        GboardArabicPcRuntime.refreshActiveKeyboardNow();
     }
 
     public static SettingsSnapshot readSnapshot(Context context) {
@@ -293,7 +297,7 @@ public final class GboardArabicPcSettings {
             return;
         }
         preferences.edit().putBoolean(key, value).apply();
-        GboardArabicPcRuntime.invalidateSettingsCache();
+        GboardArabicPcRuntime.refreshActiveKeyboardNow();
     }
 
     private static SharedPreferences.Editor putBooleanIfMissing(SharedPreferences.Editor editor,

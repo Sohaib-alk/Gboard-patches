@@ -18,12 +18,15 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
+import android.view.inputmethod.InputMethodSubtype;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -68,9 +71,14 @@ public final class GboardArabicPcRuntime {
 
     private static final Map<View, SavedViewState> HIDDEN_VIEWS = new WeakHashMap<>();
     private static final Map<View, InjectedKeySpec> INJECTED_SPECS = new WeakHashMap<>();
+    private static final Map<Object, Object> ORIGINAL_METADATA_BY_PATCHED =
+            Collections.synchronizedMap(new WeakHashMap<>());
     private static volatile WeakReference<InputMethodService> activeImeRef =
             new WeakReference<>(null);
+    private static volatile WeakReference<ViewGroup> activeKeyboardRootRef =
+            new WeakReference<>(null);
     private static final AtomicBoolean NUMBER_ROW_PREF_ENSURED = new AtomicBoolean(false);
+    private static boolean rebindingInProgress;
 
     // Active touch tracking state (main UI thread only)
     private static View activeInjectedKey;
@@ -94,9 +102,66 @@ public final class GboardArabicPcRuntime {
         cachedSettingsSnapshot = null;
     }
 
+    public static void refreshActiveKeyboardNow() {
+        invalidateSettingsCache();
+        ViewGroup root = activeKeyboardRootRef.get();
+        if (root != null) {
+            root.post(() -> refreshKeyboardRoot(root));
+        }
+    }
+
     public static void onInputViewStarted(Object receiver) {
         if (receiver instanceof InputMethodService ime) {
             activeImeRef = new WeakReference<>(ime);
+        }
+        invalidateSettingsCache();
+        ViewGroup root = activeKeyboardRootRef.get();
+        if (root != null) {
+            root.post(() -> refreshKeyboardRoot(root));
+        }
+    }
+
+    private static void refreshKeyboardRoot(ViewGroup root) {
+        if (root == null || rebindingInProgress) {
+            return;
+        }
+        rebindingInProgress = true;
+        try {
+            ClassLoader cl = root.getClass().getClassLoader();
+            if (cl == null) {
+                return;
+            }
+            GboardArabicPcRuntimeSupport.ReflectionHandles handles =
+                    GboardArabicPcRuntimeSupport.reflectionHandles(cl);
+            List<View> softKeys = new ArrayList<>();
+            collectAllSoftKeyViews(root, softKeys);
+            for (View softKey : softKeys) {
+                Object bound = handles.softKeyMetadataField.get(softKey);
+                if (bound == null) {
+                    continue;
+                }
+                Object original = ORIGINAL_METADATA_BY_PATCHED.get(bound);
+                if (original == null) {
+                    original = bound;
+                }
+                handles.rebindSoftKeyView(softKey, original);
+            }
+        } catch (Throwable throwable) {
+            Log.w(TAG, "refreshKeyboardRoot failed", throwable);
+        } finally {
+            rebindingInProgress = false;
+        }
+    }
+
+    private static void collectAllSoftKeyViews(ViewGroup parent, List<View> out) {
+        int count = parent.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = parent.getChildAt(i);
+            if (isSoftKeyView(child)) {
+                out.add(child);
+            } else if (child instanceof ViewGroup sub) {
+                collectAllSoftKeyViews(sub, out);
+            }
         }
     }
 
@@ -251,7 +316,9 @@ public final class GboardArabicPcRuntime {
             GboardArabicPcRuntimeSupport.ReflectionHandles handles =
                     GboardArabicPcRuntimeSupport.reflectionHandles(classLoader);
             String viewEntryName = safeResourceEntryName(view);
-            Object current = metadata;
+            Object original = ORIGINAL_METADATA_BY_PATCHED.get(metadata);
+            Object base = original != null ? original : metadata;
+            Object current = base;
 
             if (settings.directNumpad) {
                 String primaryLabel = handles.extractPrimaryLabel(current);
@@ -268,11 +335,12 @@ public final class GboardArabicPcRuntime {
                 }
             }
 
-            if (current != null && current != metadata) {
-                GboardTopRowSwipeRuntime.inheritPatchedMetadataForPatchInterop(metadata, current);
+            if (current != null && current != base) {
+                ORIGINAL_METADATA_BY_PATCHED.put(current, base);
+                GboardTopRowSwipeRuntime.inheritPatchedMetadataForPatchInterop(base, current);
                 return current;
             }
-            return metadata;
+            return base;
         } catch (Throwable throwable) {
             Log.w(TAG, "beforeSoftKeyBound failed", throwable);
             return metadata;
@@ -584,11 +652,30 @@ public final class GboardArabicPcRuntime {
         if (!isArabicAlphabetKeyboard(keyRows, handles)) {
             return false;
         }
+        InputMethodService ime = activeImeRef.get();
+        if (ime != null) {
+            if (handles.isActiveVariant(ime, "arabic_pc_custom")) {
+                return true;
+            }
+            try {
+                InputMethodManager imm = (InputMethodManager) ime.getSystemService(
+                        Context.INPUT_METHOD_SERVICE);
+                InputMethodSubtype subtype = imm != null
+                        ? imm.getCurrentInputMethodSubtype() : null;
+                if (subtype != null) {
+                    String extra = subtype.getExtraValue();
+                    if (extra != null && extra.contains("arabic_pc_custom")) {
+                        return true;
+                    }
+                }
+            } catch (Throwable ignored) {
+                // fall through
+            }
+        }
         View spacebar = findSpacebarView(keyboardRoot);
         if (spacebar == null) {
             return false;
         }
-        // Check SoftKeyDef labels on spacebar first (works even if spacebar label view is hidden)
         try {
             Object metadata = handles.softKeyMetadataField.get(spacebar);
             String primaryLabel = handles.extractPrimaryLabel(metadata);
@@ -596,7 +683,7 @@ public final class GboardArabicPcRuntime {
                 return true;
             }
         } catch (Throwable ignored) {
-            // fall through to TextView check
+            // fall through
         }
         if (spacebar instanceof ViewGroup group) {
             TextView tv = findFirstNonTaggedTextView(group);
@@ -615,6 +702,7 @@ public final class GboardArabicPcRuntime {
         if (keyboardRoot == null) {
             return;
         }
+        activeKeyboardRootRef = new WeakReference<>(keyboardRoot);
 
         List<LinearLayout> keyRows = new ArrayList<>();
         collectKeyRows(keyboardRoot, keyRows);
@@ -1359,17 +1447,7 @@ public final class GboardArabicPcRuntime {
         if (context == null || !NUMBER_ROW_PREF_ENSURED.compareAndSet(false, true)) {
             return;
         }
-        try {
-            Context appContext = context.getApplicationContext();
-            Context target = appContext != null ? appContext : context;
-            SharedPreferences defaultPrefs = target.getSharedPreferences(
-                    target.getPackageName() + "_preferences", Context.MODE_PRIVATE);
-            if (defaultPrefs != null && !defaultPrefs.getBoolean("enable_number_row", false)) {
-                defaultPrefs.edit().putBoolean("enable_number_row", true).apply();
-            }
-        } catch (Throwable ignored) {
-            // best-effort only
-        }
+        GboardArabicPcSettings.syncNativeBoolPref(context, "enable_number_row", true);
     }
 
     private static GboardArabicPcSettings.SettingsSnapshot settingsSnapshot(View view) {

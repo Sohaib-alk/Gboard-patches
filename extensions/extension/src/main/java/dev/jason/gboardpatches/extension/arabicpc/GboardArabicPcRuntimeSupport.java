@@ -27,6 +27,9 @@ final class GboardArabicPcRuntimeSupport {
     private static final String KEYBOARD_TYPE_FACTORY_CLASS = "qaz";
     private static final String EVENT_CLASS = "ohe";
     private static final String INPUT_METHOD_SERVICE_CLASS = "phr";
+    private static final String IME_DEF_CLASS =
+            "com.google.android.libraries.inputmethod.metadata.ImeDef";
+    private static final String SOFT_KEY_BIND_TOKEN_FIELD = "f";
 
     static final int SWITCH_KEYBOARD_KEYCODE = -0x2714;
     static final int SWITCH_TO_NEXT_LANGUAGE_KEYCODE = -0x271b;
@@ -53,6 +56,8 @@ final class GboardArabicPcRuntimeSupport {
 
     static final class ReflectionHandles {
         final Field softKeyMetadataField;
+        final Field softKeyBindTokenField;
+        final Method bindSoftKeyMethod;
         final Field actionDefsField;
         final Field keyLabelsField;
         final Field keyLabelIdsField;
@@ -87,6 +92,11 @@ final class GboardArabicPcRuntimeSupport {
         final Method eventFactoryFromKeyDataMethod;
         final Field eventActionTypeField;
         final Field eventEntriesField;
+        final Field imeDelegateField;
+        final Method imeDelegateGetImeDefMethod;
+        final Field imeDefFieldC;
+        final Field imeDefFieldD;
+        final Field imeDefFieldE;
 
         ReflectionHandles(ClassLoader classLoader) throws Throwable {
             Class<?> softKeyViewClass = resolve(classLoader, SOFT_KEY_VIEW_CLASS);
@@ -106,8 +116,24 @@ final class GboardArabicPcRuntimeSupport {
             this.eventEntriesField = field(this.eventClass, "b");
             this.eventFactoryFromKeyDataMethod = findEventFactoryFromKeyData(
                     this.eventClass, actionEntryClass);
+            this.imeDelegateField = field(imeClass, "H");
+            Class<?> imeDefClass = resolve(classLoader, IME_DEF_CLASS);
+            this.imeDefFieldC = field(imeDefClass, "c");
+            this.imeDefFieldD = field(imeDefClass, "d");
+            this.imeDefFieldE = field(imeDefClass, "e");
+            Method getImeDef = null;
+            for (Method m : this.imeDelegateField.getType().getDeclaredMethods()) {
+                if (m.getParameterCount() == 0 && m.getReturnType() == imeDefClass) {
+                    m.setAccessible(true);
+                    getImeDef = m;
+                    break;
+                }
+            }
+            this.imeDelegateGetImeDefMethod = getImeDef;
 
             softKeyMetadataField = field(softKeyViewClass, "e");
+            softKeyBindTokenField = field(softKeyViewClass, SOFT_KEY_BIND_TOKEN_FIELD);
+            bindSoftKeyMethod = method(softKeyViewClass, "s", actionSetClass, long.class);
             actionDefsField = field(actionSetClass, "h");
             keyLabelsField = field(actionSetClass, "i");
             keyLabelIdsField = field(actionSetClass, "j");
@@ -364,6 +390,36 @@ final class GboardArabicPcRuntimeSupport {
             setSingleActionMethod.invoke(
                     actionBuilder, SWITCH_TO_NEXT_LANGUAGE_KEYCODE, null, null);
             return buildActionMethod.invoke(actionBuilder);
+        }
+
+        boolean isActiveVariant(InputMethodService ime, String targetVariant) {
+            if (ime == null || targetVariant == null || imeDelegateGetImeDefMethod == null) {
+                return false;
+            }
+            try {
+                Object delegate = imeDelegateField.get(ime);
+                if (delegate == null) {
+                    return false;
+                }
+                Object imeDef = imeDelegateGetImeDefMethod.invoke(delegate);
+                if (imeDef == null) {
+                    return false;
+                }
+                return targetVariant.equals(imeDefFieldC.get(imeDef))
+                        || targetVariant.equals(imeDefFieldD.get(imeDef))
+                        || targetVariant.equals(imeDefFieldE.get(imeDef));
+            } catch (Throwable ignored) {
+                return false;
+            }
+        }
+
+        void rebindSoftKeyView(Object softKeyView, Object keyMetadata) throws Throwable {
+            if (softKeyView == null || keyMetadata == null) {
+                return;
+            }
+            Object token = softKeyBindTokenField.get(softKeyView);
+            long bindToken = token instanceof Long value ? value.longValue() : 0L;
+            bindSoftKeyMethod.invoke(softKeyView, keyMetadata, bindToken);
         }
 
         boolean dispatchSwitchToNextLanguage(InputMethodService ime) throws Throwable {

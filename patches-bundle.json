@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-29T10:29:02",
-  "description": "### 🐛 Bug Fixes (v4.7.5)\n\n* **Arabic PC Layout & Input:** bound Hide language switch (globe) key directly to Gboard's native show_language_switch_key preference (via live qvt observer) and completely removed manual View.GONE hiding on the globe key — eliminating both the duplicate-setting conflict and the spacebar disappearance bug.\n",
-  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.7.5/patches-4.7.5.mpp",
+  "created_at": "2026-11-29T10:57:06",
+  "description": "### 🐛 Bug Fixes (v4.7.6)\n\n* **Arabic PC Layout & Input:** fixed العربية PC variant detection by reading Gboard's active ImeDef (Lphr.H -> ImeDef) and InputMethodSubtype directly (fixing pinned ذ/د top row and لا/ئ/ؤ/ء Row 4 toggles).\n* **Arabic PC Layout & Input:** added live keyboard rebinding on onStartInputView and immediately on any setting change, so all changes apply instantly without switching languages or restarting Gboard.\n",
+  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.7.6/patches-4.7.6.mpp",
   "signature_download_url": "",
-  "version": "4.7.5"
+  "version": "4.7.6"
 }
