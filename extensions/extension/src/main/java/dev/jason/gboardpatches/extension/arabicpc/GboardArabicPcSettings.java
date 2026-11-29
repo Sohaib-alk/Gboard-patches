@@ -4,25 +4,33 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 public final class GboardArabicPcSettings {
-    public static final String PREF_FILE = "gboard_arabic_pc_settings";
-    public static final String PREF_KEY_ENABLED = "pref_arabic_pc_enabled";
-    public static final String PREF_KEY_PC_LAYOUT = "pref_arabic_pc_layout_enabled";
+    public static final String PREF_FILE = "gboard_arabic_pc_settings_v2";
     public static final String PREF_KEY_SPACEBAR_LANGUAGE_SWIPE =
             "pref_arabic_pc_spacebar_language_swipe";
     public static final String PREF_KEY_HIDE_GLOBE_KEY = "pref_arabic_pc_hide_globe_key";
     public static final String PREF_KEY_DIRECT_NUMPAD = "pref_arabic_pc_direct_numpad";
     public static final String PREF_KEY_NUMERAL_MODE = "pref_arabic_pc_numeral_mode";
 
+    public static final String PREF_KEY_SHOW_LAM_ALEF = "pref_arabic_pc_show_lam_alef";
+    public static final String PREF_KEY_SHOW_YEH_HAMZA = "pref_arabic_pc_show_yeh_hamza";
+    public static final String PREF_KEY_SHOW_WAW_HAMZA = "pref_arabic_pc_show_waw_hamza";
+    public static final String PREF_KEY_SHOW_HAMZA = "pref_arabic_pc_show_hamza";
+
+    public static final String NUMERAL_MODE_SYSTEM = "system";
     public static final String NUMERAL_MODE_WESTERN = "western";
     public static final String NUMERAL_MODE_EASTERN = "eastern";
-    public static final String NUMERAL_MODE_SYSTEM = "system";
 
-    public static final boolean DEFAULT_ENABLED = true;
-    public static final boolean DEFAULT_PC_LAYOUT = true;
-    public static final boolean DEFAULT_SPACEBAR_LANGUAGE_SWIPE = true;
-    public static final boolean DEFAULT_HIDE_GLOBE_KEY = true;
-    public static final boolean DEFAULT_DIRECT_NUMPAD = true;
-    public static final String DEFAULT_NUMERAL_MODE = NUMERAL_MODE_WESTERN;
+    // General enhancements are OFF by default and apply to any layout when enabled.
+    public static final boolean DEFAULT_SPACEBAR_LANGUAGE_SWIPE = false;
+    public static final boolean DEFAULT_HIDE_GLOBE_KEY = false;
+    public static final boolean DEFAULT_DIRECT_NUMPAD = false;
+    public static final String DEFAULT_NUMERAL_MODE = NUMERAL_MODE_SYSTEM;
+
+    // Arabic PC layout Row-4 optional keys are ON by default in 'العربية PC' and individually toggleable.
+    public static final boolean DEFAULT_SHOW_LAM_ALEF = true;
+    public static final boolean DEFAULT_SHOW_YEH_HAMZA = true;
+    public static final boolean DEFAULT_SHOW_WAW_HAMZA = true;
+    public static final boolean DEFAULT_SHOW_HAMZA = true;
 
     private GboardArabicPcSettings() {
     }
@@ -48,8 +56,6 @@ public final class GboardArabicPcSettings {
             return;
         }
         SharedPreferences.Editor editor = null;
-        editor = putBooleanIfMissing(editor, preferences, PREF_KEY_ENABLED, DEFAULT_ENABLED);
-        editor = putBooleanIfMissing(editor, preferences, PREF_KEY_PC_LAYOUT, DEFAULT_PC_LAYOUT);
         editor = putBooleanIfMissing(editor, preferences, PREF_KEY_SPACEBAR_LANGUAGE_SWIPE,
                 DEFAULT_SPACEBAR_LANGUAGE_SWIPE);
         editor = putBooleanIfMissing(editor, preferences, PREF_KEY_HIDE_GLOBE_KEY,
@@ -58,17 +64,17 @@ public final class GboardArabicPcSettings {
                 DEFAULT_DIRECT_NUMPAD);
         editor = putStringIfMissing(editor, preferences, PREF_KEY_NUMERAL_MODE,
                 DEFAULT_NUMERAL_MODE);
+        editor = putBooleanIfMissing(editor, preferences, PREF_KEY_SHOW_LAM_ALEF,
+                DEFAULT_SHOW_LAM_ALEF);
+        editor = putBooleanIfMissing(editor, preferences, PREF_KEY_SHOW_YEH_HAMZA,
+                DEFAULT_SHOW_YEH_HAMZA);
+        editor = putBooleanIfMissing(editor, preferences, PREF_KEY_SHOW_WAW_HAMZA,
+                DEFAULT_SHOW_WAW_HAMZA);
+        editor = putBooleanIfMissing(editor, preferences, PREF_KEY_SHOW_HAMZA,
+                DEFAULT_SHOW_HAMZA);
         if (editor != null) {
             editor.apply();
         }
-    }
-
-    public static boolean readEnabled(SharedPreferences preferences) {
-        return readBoolean(preferences, PREF_KEY_ENABLED, DEFAULT_ENABLED);
-    }
-
-    public static boolean readPcLayout(SharedPreferences preferences) {
-        return readBoolean(preferences, PREF_KEY_PC_LAYOUT, DEFAULT_PC_LAYOUT);
     }
 
     public static boolean readSpacebarLanguageSwipe(SharedPreferences preferences) {
@@ -96,22 +102,30 @@ public final class GboardArabicPcSettings {
         }
     }
 
+    public static boolean readShowLamAlef(SharedPreferences preferences) {
+        return readBoolean(preferences, PREF_KEY_SHOW_LAM_ALEF, DEFAULT_SHOW_LAM_ALEF);
+    }
+
+    public static boolean readShowYehHamza(SharedPreferences preferences) {
+        return readBoolean(preferences, PREF_KEY_SHOW_YEH_HAMZA, DEFAULT_SHOW_YEH_HAMZA);
+    }
+
+    public static boolean readShowWawHamza(SharedPreferences preferences) {
+        return readBoolean(preferences, PREF_KEY_SHOW_WAW_HAMZA, DEFAULT_SHOW_WAW_HAMZA);
+    }
+
+    public static boolean readShowHamza(SharedPreferences preferences) {
+        return readBoolean(preferences, PREF_KEY_SHOW_HAMZA, DEFAULT_SHOW_HAMZA);
+    }
+
     public static String normalizeNumeralMode(String value) {
+        if (NUMERAL_MODE_WESTERN.equals(value)) {
+            return NUMERAL_MODE_WESTERN;
+        }
         if (NUMERAL_MODE_EASTERN.equals(value)) {
             return NUMERAL_MODE_EASTERN;
         }
-        if (NUMERAL_MODE_SYSTEM.equals(value)) {
-            return NUMERAL_MODE_SYSTEM;
-        }
-        return NUMERAL_MODE_WESTERN;
-    }
-
-    public static void writeEnabled(Context context, boolean value) {
-        writeBoolean(context, PREF_KEY_ENABLED, value);
-    }
-
-    public static void writePcLayout(Context context, boolean value) {
-        writeBoolean(context, PREF_KEY_PC_LAYOUT, value);
+        return NUMERAL_MODE_SYSTEM;
     }
 
     public static void writeSpacebarLanguageSwipe(Context context, boolean value) {
@@ -137,18 +151,36 @@ public final class GboardArabicPcSettings {
         GboardArabicPcRuntime.invalidateSettingsCache();
     }
 
+    public static void writeShowLamAlef(Context context, boolean value) {
+        writeBoolean(context, PREF_KEY_SHOW_LAM_ALEF, value);
+    }
+
+    public static void writeShowYehHamza(Context context, boolean value) {
+        writeBoolean(context, PREF_KEY_SHOW_YEH_HAMZA, value);
+    }
+
+    public static void writeShowWawHamza(Context context, boolean value) {
+        writeBoolean(context, PREF_KEY_SHOW_WAW_HAMZA, value);
+    }
+
+    public static void writeShowHamza(Context context, boolean value) {
+        writeBoolean(context, PREF_KEY_SHOW_HAMZA, value);
+    }
+
     public static void resetDefaults(Context context) {
         SharedPreferences preferences = preferences(context);
         if (preferences == null) {
             return;
         }
         preferences.edit()
-                .putBoolean(PREF_KEY_ENABLED, DEFAULT_ENABLED)
-                .putBoolean(PREF_KEY_PC_LAYOUT, DEFAULT_PC_LAYOUT)
                 .putBoolean(PREF_KEY_SPACEBAR_LANGUAGE_SWIPE, DEFAULT_SPACEBAR_LANGUAGE_SWIPE)
                 .putBoolean(PREF_KEY_HIDE_GLOBE_KEY, DEFAULT_HIDE_GLOBE_KEY)
                 .putBoolean(PREF_KEY_DIRECT_NUMPAD, DEFAULT_DIRECT_NUMPAD)
                 .putString(PREF_KEY_NUMERAL_MODE, DEFAULT_NUMERAL_MODE)
+                .putBoolean(PREF_KEY_SHOW_LAM_ALEF, DEFAULT_SHOW_LAM_ALEF)
+                .putBoolean(PREF_KEY_SHOW_YEH_HAMZA, DEFAULT_SHOW_YEH_HAMZA)
+                .putBoolean(PREF_KEY_SHOW_WAW_HAMZA, DEFAULT_SHOW_WAW_HAMZA)
+                .putBoolean(PREF_KEY_SHOW_HAMZA, DEFAULT_SHOW_HAMZA)
                 .apply();
         GboardArabicPcRuntime.invalidateSettingsCache();
     }
@@ -163,21 +195,25 @@ public final class GboardArabicPcSettings {
         if (preferences == null) {
             return new SettingsSnapshot(
                     loadedAtElapsedMs,
-                    DEFAULT_ENABLED,
-                    DEFAULT_PC_LAYOUT,
                     DEFAULT_SPACEBAR_LANGUAGE_SWIPE,
                     DEFAULT_HIDE_GLOBE_KEY,
                     DEFAULT_DIRECT_NUMPAD,
-                    DEFAULT_NUMERAL_MODE);
+                    DEFAULT_NUMERAL_MODE,
+                    DEFAULT_SHOW_LAM_ALEF,
+                    DEFAULT_SHOW_YEH_HAMZA,
+                    DEFAULT_SHOW_WAW_HAMZA,
+                    DEFAULT_SHOW_HAMZA);
         }
         return new SettingsSnapshot(
                 loadedAtElapsedMs,
-                readEnabled(preferences),
-                readPcLayout(preferences),
                 readSpacebarLanguageSwipe(preferences),
                 readHideGlobeKey(preferences),
                 readDirectNumpad(preferences),
-                readNumeralMode(preferences));
+                readNumeralMode(preferences),
+                readShowLamAlef(preferences),
+                readShowYehHamza(preferences),
+                readShowWawHamza(preferences),
+                readShowHamza(preferences));
     }
 
     private static boolean readBoolean(SharedPreferences preferences, String key,
@@ -223,28 +259,34 @@ public final class GboardArabicPcSettings {
 
     public static final class SettingsSnapshot {
         public final long loadedAtElapsedMs;
-        public final boolean enabled;
-        public final boolean pcLayout;
         public final boolean spacebarLanguageSwipe;
         public final boolean hideGlobeKey;
         public final boolean directNumpad;
         public final String numeralMode;
+        public final boolean showLamAlef;
+        public final boolean showYehHamza;
+        public final boolean showWawHamza;
+        public final boolean showHamza;
 
         public SettingsSnapshot(
                 long loadedAtElapsedMs,
-                boolean enabled,
-                boolean pcLayout,
                 boolean spacebarLanguageSwipe,
                 boolean hideGlobeKey,
                 boolean directNumpad,
-                String numeralMode) {
+                String numeralMode,
+                boolean showLamAlef,
+                boolean showYehHamza,
+                boolean showWawHamza,
+                boolean showHamza) {
             this.loadedAtElapsedMs = loadedAtElapsedMs;
-            this.enabled = enabled;
-            this.pcLayout = pcLayout;
             this.spacebarLanguageSwipe = spacebarLanguageSwipe;
             this.hideGlobeKey = hideGlobeKey;
             this.directNumpad = directNumpad;
             this.numeralMode = normalizeNumeralMode(numeralMode);
+            this.showLamAlef = showLamAlef;
+            this.showYehHamza = showYehHamza;
+            this.showWawHamza = showWawHamza;
+            this.showHamza = showHamza;
         }
     }
 }

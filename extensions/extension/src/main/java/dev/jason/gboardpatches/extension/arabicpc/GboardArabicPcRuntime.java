@@ -43,7 +43,6 @@ public final class GboardArabicPcRuntime {
     private static final String SOFT_KEYBOARD_VIEW_CLASS =
             "com.google.android.libraries.inputmethod.widgets.SoftKeyboardView";
 
-    private static final String VIEW_NAME_SWITCH_TO_SYMBOL = "key_pos_switch_to_symbol";
     private static final String VIEW_NAME_SWITCH_TO_NEXT_LANGUAGE =
             "key_pos_switch_to_next_language";
     private static final String VIEW_NAME_QWERTY_GLOBE = "key_pos_qwerty_globe";
@@ -52,9 +51,13 @@ public final class GboardArabicPcRuntime {
 
     private static final String TAG_INJECTED_THAL = "gboard-patches:arabic-pc-key-thal";
     private static final String TAG_INJECTED_DAL = "gboard-patches:arabic-pc-key-dal";
+    private static final String TAG_INJECTED_YEH_HAMZA = "gboard-patches:arabic-pc-key-yeh-hamza";
+    private static final String TAG_INJECTED_LAM_ALEF = "gboard-patches:arabic-pc-key-lam-alef";
     private static final String[] ALL_INJECTED_TAGS = new String[] {
             TAG_INJECTED_THAL,
-            TAG_INJECTED_DAL
+            TAG_INJECTED_DAL,
+            TAG_INJECTED_YEH_HAMZA,
+            TAG_INJECTED_LAM_ALEF
     };
     private static final String TAG_SPACE_ARROW_LEFT = "gboard-patches:arabic-pc-space-arrow-left";
     private static final String TAG_SPACE_ARROW_RIGHT = "gboard-patches:arabic-pc-space-arrow-right";
@@ -101,66 +104,60 @@ public final class GboardArabicPcRuntime {
         }
         try {
             GboardArabicPcSettings.SettingsSnapshot settings = settingsSnapshot(keyboardView);
-            if (settings == null || !settings.enabled) {
-                resetTouchState();
-                return false;
-            }
             int action = event.getActionMasked();
 
-            // 1. Intercept touches on injected keys (ذ, د, ئ, لا) BEFORE Gboard steals them
-            if (settings.pcLayout) {
-                if (action == MotionEvent.ACTION_DOWN) {
-                    View hit = findHitInjectedKey(keyboardView, event);
-                    if (hit != null) {
-                        activeInjectedKey = hit;
-                        injectedDownTimeMs = event.getEventTime();
-                        hit.setPressed(true);
-                        hit.setAlpha(0.75f);
-                        return true;
-                    }
-                } else if (activeInjectedKey != null) {
-                    View target = activeInjectedKey;
-                    if (action == MotionEvent.ACTION_MOVE) {
-                        boolean stillInside = isPointInsideView(keyboardView, target,
-                                event.getX(), event.getY());
-                        target.setPressed(stillInside);
-                        target.setAlpha(stillInside ? 0.75f : 1f);
-                        return true;
-                    }
-                    if (action == MotionEvent.ACTION_UP) {
-                        target.setPressed(false);
-                        target.setAlpha(1f);
-                        activeInjectedKey = null;
-                        boolean inside = isPointInsideView(keyboardView, target,
-                                event.getX(), event.getY());
-                        if (inside) {
-                            InjectedKeySpec spec = INJECTED_SPECS.get(target);
-                            if (spec != null) {
-                                boolean longPress = (event.getEventTime() - injectedDownTimeMs)
-                                        >= INJECTED_LONG_PRESS_MS
-                                        && spec.longPressText != null
-                                        && !spec.longPressText.isEmpty();
-                                target.performHapticFeedback(longPress
-                                        ? HapticFeedbackConstants.LONG_PRESS
-                                        : HapticFeedbackConstants.KEYBOARD_TAP);
-                                commitTextToActiveIme(longPress
-                                        ? spec.longPressText
-                                        : spec.primaryText);
-                            }
+            // 1. Intercept touches on visible injected keys (only visible on 'العربية PC' layout)
+            if (action == MotionEvent.ACTION_DOWN) {
+                View hit = findHitInjectedKey(keyboardView, event);
+                if (hit != null) {
+                    activeInjectedKey = hit;
+                    injectedDownTimeMs = event.getEventTime();
+                    hit.setPressed(true);
+                    hit.setAlpha(0.75f);
+                    return true;
+                }
+            } else if (activeInjectedKey != null) {
+                View target = activeInjectedKey;
+                if (action == MotionEvent.ACTION_MOVE) {
+                    boolean stillInside = isPointInsideView(keyboardView, target,
+                            event.getX(), event.getY());
+                    target.setPressed(stillInside);
+                    target.setAlpha(stillInside ? 0.75f : 1f);
+                    return true;
+                }
+                if (action == MotionEvent.ACTION_UP) {
+                    target.setPressed(false);
+                    target.setAlpha(1f);
+                    activeInjectedKey = null;
+                    boolean inside = isPointInsideView(keyboardView, target,
+                            event.getX(), event.getY());
+                    if (inside) {
+                        InjectedKeySpec spec = INJECTED_SPECS.get(target);
+                        if (spec != null) {
+                            boolean longPress = (event.getEventTime() - injectedDownTimeMs)
+                                    >= INJECTED_LONG_PRESS_MS
+                                    && spec.longPressText != null
+                                    && !spec.longPressText.isEmpty();
+                            target.performHapticFeedback(longPress
+                                    ? HapticFeedbackConstants.LONG_PRESS
+                                    : HapticFeedbackConstants.KEYBOARD_TAP);
+                            commitTextToActiveIme(longPress
+                                    ? spec.longPressText
+                                    : spec.primaryText);
                         }
-                        return true;
                     }
-                    if (action == MotionEvent.ACTION_CANCEL) {
-                        target.setPressed(false);
-                        target.setAlpha(1f);
-                        activeInjectedKey = null;
-                        return true;
-                    }
+                    return true;
+                }
+                if (action == MotionEvent.ACTION_CANCEL) {
+                    target.setPressed(false);
+                    target.setAlpha(1f);
+                    activeInjectedKey = null;
+                    return true;
                 }
             }
 
-            // 2. Intercept horizontal swipe on spacebar to switch keyboard language
-            if (settings.spacebarLanguageSwipe) {
+            // 2. Optional: horizontal swipe on spacebar to switch language (works on ANY layout)
+            if (settings != null && settings.spacebarLanguageSwipe) {
                 if (action == MotionEvent.ACTION_DOWN) {
                     View spacebar = findSpacebarView(keyboardView);
                     if (spacebar != null && isPointInsideView(keyboardView, spacebar,
@@ -218,7 +215,7 @@ public final class GboardArabicPcRuntime {
         }
         try {
             GboardArabicPcSettings.SettingsSnapshot settings = settingsSnapshot(view);
-            if (settings == null || !settings.enabled) {
+            if (settings == null) {
                 return metadata;
             }
             ClassLoader classLoader = softKeyView.getClass().getClassLoader();
@@ -272,38 +269,28 @@ public final class GboardArabicPcRuntime {
                     ? null
                     : GboardArabicPcRuntimeSupport.reflectionHandles(classLoader);
 
-            if (settings == null || !settings.enabled) {
-                restoreHiddenView(softKeyView);
-                removeSpacebarArrows(softKeyView);
-                restoreArabicPcLayoutForKeyboard(softKeyView);
-                return;
-            }
-
-            // 1. Hide language switch (globe) key
+            // 1. Optional: Hide language switch (globe) key (works on ANY layout)
             boolean isGlobeKey = isGlobeSoftKey(viewEntryName, softKeyView, handles);
             if (isGlobeKey) {
-                if (settings.hideGlobeKey) {
+                if (settings != null && settings.hideGlobeKey) {
                     hideViewAndCollapseWeight(softKeyView);
                 } else {
                     restoreHiddenView(softKeyView);
                 }
             }
 
-            // 2. Spacebar swipe arrows (< العربية >)
+            // 2. Optional: Spacebar swipe arrows (works on ANY layout)
             if (VIEW_NAME_SPACE.equals(viewEntryName)) {
-                if (settings.spacebarLanguageSwipe) {
+                if (settings != null && settings.spacebarLanguageSwipe) {
                     ensureSpacebarArrows(softKeyView);
                 } else {
                     removeSpacebarArrows(softKeyView);
                 }
             }
 
-            // 3. Arabic Saudi PC layout (pinned top row ذ 1..0 د + full-width 11-key Arabic rows)
-            if (settings.pcLayout && handles != null) {
-                ensureNumberRowEnabledOnce(softKeyView.getContext());
-                applyArabicPcLayoutForKeyboard(softKeyView, handles);
-            } else {
-                restoreArabicPcLayoutForKeyboard(softKeyView);
+            // 3. Dedicated 'العربية PC' layout ONLY (leaves stock Arabic layouts 100% untouched!)
+            if (handles != null && settings != null) {
+                applyArabicPcLayoutIfActive(softKeyView, handles, settings);
             }
         } catch (Throwable throwable) {
             Log.w(TAG, "afterSoftKeyBound failed", throwable);
@@ -477,9 +464,40 @@ public final class GboardArabicPcRuntime {
         }
     }
 
-    private static void applyArabicPcLayoutForKeyboard(
+    private static boolean isArabicPcLayoutActive(
+            ViewGroup keyboardRoot,
+            List<LinearLayout> keyRows,
+            GboardArabicPcRuntimeSupport.ReflectionHandles handles) {
+        if (!isArabicAlphabetKeyboard(keyRows, handles)) {
+            return false;
+        }
+        View spacebar = findSpacebarView(keyboardRoot);
+        if (spacebar == null) {
+            return false;
+        }
+        // Check SoftKeyDef labels on spacebar first (works even if spacebar label view is hidden)
+        try {
+            Object metadata = handles.softKeyMetadataField.get(spacebar);
+            String primaryLabel = handles.extractPrimaryLabel(metadata);
+            if (primaryLabel != null && primaryLabel.contains("PC")) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+            // fall through to TextView check
+        }
+        if (spacebar instanceof ViewGroup group) {
+            TextView tv = findFirstNonTaggedTextView(group);
+            if (tv != null && tv.getText() != null && tv.getText().toString().contains("PC")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void applyArabicPcLayoutIfActive(
             View softKeyView,
-            GboardArabicPcRuntimeSupport.ReflectionHandles handles) throws Throwable {
+            GboardArabicPcRuntimeSupport.ReflectionHandles handles,
+            GboardArabicPcSettings.SettingsSnapshot settings) throws Throwable {
         ViewGroup keyboardRoot = findEnclosingKeyboardView(softKeyView);
         if (keyboardRoot == null) {
             return;
@@ -491,11 +509,14 @@ public final class GboardArabicPcRuntime {
             return;
         }
 
-        boolean isArabicKeyboard = isArabicAlphabetKeyboard(keyRows, handles);
-        if (!isArabicKeyboard) {
+        boolean isArabicPc = isArabicPcLayoutActive(keyboardRoot, keyRows, handles);
+        if (!isArabicPc) {
             cleanupInjectedKeysInRoot(keyboardRoot);
+            restoreHiddenAlphaKeysInRows(keyRows, handles);
             return;
         }
+
+        ensureNumberRowEnabledOnce(softKeyView.getContext());
 
         LinearLayout numberRow = null;
         LinearLayout bottomAlphaRow = null;
@@ -511,8 +532,7 @@ public final class GboardArabicPcRuntime {
             ensurePinnedThalAndDalKeys(numberRow);
         }
 
-        // Hide duplicate 'د' on Row 2 and duplicate 'ذ' on Row 4, and auto-sum row weights
-        // so every row stretches cleanly across 100% width with no gap!
+        // Hide duplicate 'د' on Row 2 and duplicate 'ذ' on Row 4 when pinned on top number row
         for (LinearLayout row : keyRows) {
             if (row == numberRow) {
                 continue;
@@ -544,18 +564,150 @@ public final class GboardArabicPcRuntime {
             }
         }
 
-        // Keep Row 4 stock keys (without injecting ئ or لا) and center/fill 100% width cleanly
+        // Row 4 in 'العربية PC': individually toggleable لا / ئ / ؤ / ء (all ON by default)
         if (bottomAlphaRow != null) {
-            normalizeRowWeightSum(bottomAlphaRow);
+            applyArabicPcRow4KeyToggles(bottomAlphaRow, handles, settings);
         }
     }
 
-    private static void restoreArabicPcLayoutForKeyboard(View softKeyView) {
-        ViewGroup keyboardRoot = findEnclosingKeyboardView(softKeyView);
-        if (keyboardRoot == null) {
+    private static void restoreHiddenAlphaKeysInRows(
+            List<LinearLayout> keyRows,
+            GboardArabicPcRuntimeSupport.ReflectionHandles handles) {
+        for (LinearLayout row : keyRows) {
+            boolean restoredAny = false;
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View child = row.getChildAt(i);
+                if (!isSoftKeyView(child)) {
+                    continue;
+                }
+                synchronized (HIDDEN_VIEWS) {
+                    if (!HIDDEN_VIEWS.containsKey(child)) {
+                        continue;
+                    }
+                }
+                restoreHiddenView(child);
+                restoredAny = true;
+            }
+            if (restoredAny) {
+                normalizeRowWeightSum(row);
+            }
+        }
+    }
+
+    private static void applyArabicPcRow4KeyToggles(
+            LinearLayout row,
+            GboardArabicPcRuntimeSupport.ReflectionHandles handles,
+            GboardArabicPcSettings.SettingsSnapshot settings) throws Throwable {
+        View sampleKey = findFirstRealSoftKeyChild(row);
+        if (sampleKey == null) {
             return;
         }
-        cleanupInjectedKeysInRoot(keyboardRoot);
+
+        boolean hasStockYehHamza = false;
+        boolean hasStockLamAlef = false;
+        int rehIndex = -1;
+
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View child = row.getChildAt(i);
+            if (!isSoftKeyView(child)) {
+                continue;
+            }
+            Object metadata = handles.softKeyMetadataField.get(child);
+            String text = handles.extractPressPayload(metadata);
+            if (text == null) {
+                text = handles.extractPrimaryLabel(metadata);
+            }
+            if ("ئ".equals(text)) {
+                hasStockYehHamza = true;
+                if (settings.showYehHamza) {
+                    restoreHiddenView(child);
+                } else {
+                    hideViewAndCollapseWeight(child);
+                }
+            } else if ("لا".equals(text)) {
+                hasStockLamAlef = true;
+                if (settings.showLamAlef) {
+                    restoreHiddenView(child);
+                } else {
+                    hideViewAndCollapseWeight(child);
+                }
+            } else if ("ؤ".equals(text)) {
+                if (settings.showWawHamza) {
+                    restoreHiddenView(child);
+                } else {
+                    hideViewAndCollapseWeight(child);
+                }
+            } else if ("ء".equals(text)) {
+                if (settings.showHamza) {
+                    restoreHiddenView(child);
+                } else {
+                    hideViewAndCollapseWeight(child);
+                }
+            } else if ("ر".equals(text)) {
+                rehIndex = i;
+            }
+        }
+
+        // Inject or hide 'ئ' at far left (index 0)
+        if (!hasStockYehHamza) {
+            if (settings.showYehHamza) {
+                ensureInjectedKeyInRow(row, sampleKey, 0, "ئ", "ي", TAG_INJECTED_YEH_HAMZA);
+                if (rehIndex >= 0) {
+                    rehIndex = findTextChildIndex(row, handles, "ر");
+                }
+            } else {
+                hideInjectedKeyInRow(row, TAG_INJECTED_YEH_HAMZA);
+            }
+        }
+
+        // Inject or hide 'لا' right after 'ر'
+        if (!hasStockLamAlef) {
+            if (settings.showLamAlef && rehIndex >= 0) {
+                int insertIndex = Math.min(rehIndex + 1, row.getChildCount());
+                ensureInjectedKeyInRow(row, sampleKey, insertIndex, "لا", "لأ",
+                        TAG_INJECTED_LAM_ALEF);
+            } else {
+                hideInjectedKeyInRow(row, TAG_INJECTED_LAM_ALEF);
+            }
+        }
+
+        normalizeRowWeightSum(row);
+    }
+
+    private static int findTextChildIndex(
+            LinearLayout row,
+            GboardArabicPcRuntimeSupport.ReflectionHandles handles,
+            String targetText) {
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View child = row.getChildAt(i);
+            if (!isSoftKeyView(child)) {
+                continue;
+            }
+            try {
+                Object metadata = handles.softKeyMetadataField.get(child);
+                String text = handles.extractPressPayload(metadata);
+                if (text == null) {
+                    text = handles.extractPrimaryLabel(metadata);
+                }
+                if (targetText.equals(text)) {
+                    return i;
+                }
+            } catch (Throwable ignored) {
+                // ignore
+            }
+        }
+        return -1;
+    }
+
+    private static void hideInjectedKeyInRow(LinearLayout row, String tag) {
+        View existing = row.findViewWithTag(tag);
+        if (existing != null && existing.getVisibility() != View.GONE) {
+            existing.setVisibility(View.GONE);
+            if (existing.getLayoutParams() instanceof LinearLayout.LayoutParams lp) {
+                lp.weight = 0f;
+                existing.setLayoutParams(lp);
+            }
+        }
     }
 
     private static void cleanupInjectedKeysInRoot(ViewGroup root) {

@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-11-29T09:13:13",
-  "description": "### ✨ Refinement (v4.6.5)\n\n* **Arabic PC Layout & Input:** removed extra injected ئ and لا keys from Row 4 and centered Row 4 stock keys evenly across the full keyboard width.\n",
-  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.6.5/patches-4.6.5.mpp",
+  "created_at": "2026-11-29T09:43:01",
+  "description": "### ✨ New Features & Architecture Upgrade (v4.7.0)\n\n* **Dedicated العربية PC Layout for All Arab Countries:** preserves all stock Arabic layouts untouched and adds **العربية PC** as a separate selectable layout under every Arabic country/region in Gboard Languages settings.\n* **Individual Row-4 Key Toggles in العربية PC:** لا, ئ, ؤ, and ء are enabled by default in العربية PC and can each be turned on or off individually in **Patches → Keyboard Layout → Arabic PC Layout & Input**.\n* **All General Enhancements Optional & OFF by Default (All Layouts):** spacebar language swipe, hide globe key, direct 3-row numpad (?123 / ؟٣٢١), and Arabic/English numeral style are all OFF by default and apply to any layout when enabled.\n",
+  "download_url": "https://github.com/Sohaib-alk/Gboard-patches/releases/download/v4.7.0/patches-4.7.0.mpp",
   "signature_download_url": "",
-  "version": "4.6.5"
+  "version": "4.7.0"
 }
