@@ -195,10 +195,10 @@ patches {
     about {
         name = "Gboard Patches"
         description = "Morphe patches for Gboard (with Arabic PC Layout & Input enhancements)."
-        source = "https://github.com/Sohaib-alk/Gboard-patches"
-        author = "Jason Wu & Sohaib-alk"
-        contact = "https://github.com/Sohaib-alk/Gboard-patches/issues"
-        website = "https://github.com/Sohaib-alk/Gboard-patches"
+        source = "https://github.com/ksa402/Gboard-patches"
+        author = "Jason Wu & ksa402"
+        contact = "https://github.com/ksa402/Gboard-patches/issues"
+        website = "https://github.com/ksa402/Gboard-patches"
         license = "GPLv3"
     }
 }

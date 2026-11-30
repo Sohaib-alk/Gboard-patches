@@ -1,4 +1,4 @@
-## [4.8.3](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.8.2...v4.8.3) (2026-11-29)
+## [4.8.3](https://github.com/ksa402/Gboard-patches/compare/v4.8.2...v4.8.3) (2026-11-29)
 
 ### 🐛 Arabic PC: Hidden Period Key & Arabic Symbols Fix (v4.8.3)
 
@@ -7,74 +7,74 @@
 
 * **Morphe metadata:** `patches-bundle.json`, `CHANGELOG.md` and `patches-list.json` on `main` are now published by the release workflow only after the `.mpp` is attached to the GitHub release, with `created_at` in UTC. Before, `main` could point Morphe at a release that did not exist yet, so update checks failed ("Metadata N/A"), the changelog stopped at 4.5.0 and the patch list stayed at 4.6.0.
 
-## [4.8.2](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.8.1...v4.8.2) (2026-11-29)
+## [4.8.2](https://github.com/ksa402/Gboard-patches/compare/v4.8.1...v4.8.2) (2026-11-29)
 
 ### ✨ Arabic Period Key Punctuation Popup Fix
 
 * **Arabic PC Layout & Input:** registers `arabic_pc_custom` alongside `arabic` in Gboard's shared punctuation popup and keymapping condition XMLs (`res/KaT.xml`, `res/-7f.xml`, `res/-Vg.xml`, `res/Q1x.xml`, `res/hds.xml`) so long-pressing the period (`.`) key in `العربية PC` shows the native Arabic punctuation symbols (`؟ ، ؛ !` etc.) instead of falling back to English symbols.
 
-## [4.8.1](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.8.0...v4.8.1) (2026-11-29)
+## [4.8.1](https://github.com/ksa402/Gboard-patches/compare/v4.8.0...v4.8.1) (2026-11-29)
 
 ### ✨ Native Gboard Theme Keycaps
 
 * **Arabic PC Layout & Input:** styles injected PC keys (`ذ`, `د`, `ئ`, `لا`) directly through Gboard's native `StyledLayoutInflater` (`rno.j(View)`) with `.keytop.with-popup` CSS tag and `TranslucentKeytopDrawable` (`rqj`) cloning so they share the exact same background drawable, margins, height, width, and color as stock keys.
 
-## [4.8.0](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.7.9...v4.8.0) (2026-11-29)
+## [4.8.0](https://github.com/ksa402/Gboard-patches/compare/v4.7.9...v4.8.0) (2026-11-29)
 
 ### ✨ Visual Perfection
 
 * **Arabic PC Layout & Input:** samples the exact rendered keycap fill color and pixel insets (top/bottom/left/right) directly from adjacent stock keys after layout, so ذ, د, ئ, and لا match stock keys 1:1 in size and color on every Gboard theme.
 
-## [4.7.9](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.7.8...v4.7.9) (2026-11-29)
+## [4.7.9](https://github.com/ksa402/Gboard-patches/compare/v4.7.8...v4.7.9) (2026-11-29)
 
 ### ✨ Visual Polish
 
 * **Arabic PC Layout & Input:** matched injected keys (ذ, د, ئ, لا) 1:1 with adjacent stock keys by copying the exact background host margins/padding (removing double inset margins) and sampling the largest primary TextView label color, alpha, and size instead of dimmed secondary hint labels.
 
-## [4.7.8](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.7.7...v4.7.8) (2026-11-29)
+## [4.7.8](https://github.com/ksa402/Gboard-patches/compare/v4.7.7...v4.7.8) (2026-11-29)
 
 ### 🐛 Bug Fixes
 
 * **Arabic PC Layout & Input:** fixed العربية PC (arabic_pc_custom) variant detection by scanning all String fields of ImeDef and KeyboardGroupDef (variant is stored in ImeDef.o / KeyboardGroupDef, not c/d/e) and hooking onStartInputView at entry so activeImeRef is always set before keys bind.
 
-## [4.7.7](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.7.6...v4.7.7) (2026-11-29)
+## [4.7.7](https://github.com/ksa402/Gboard-patches/compare/v4.7.6...v4.7.7) (2026-11-29)
 
 ### 🐛 Bug Fixes
 
 * **Arabic PC Layout & Input:** fixed العربية PC (arabic_pc_custom) variant detection by scanning all String fields of ImeDef and KeyboardGroupDef (variant is stored in ImeDef.o / KeyboardGroupDef, not c/d/e) and hooking onStartInputView at entry so activeImeRef is always set before keys bind.
 
-## [4.7.6](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.7.5...v4.7.6) (2026-11-29)
+## [4.7.6](https://github.com/ksa402/Gboard-patches/compare/v4.7.5...v4.7.6) (2026-11-29)
 
 ### 🐛 Bug Fixes
 
 * **Arabic PC Layout & Input:** fixed العربية PC variant detection by reading Gboard's active ImeDef (Lphr.H -> ImeDef) and InputMethodSubtype directly (fixing pinned ذ/د top row and لا/ئ/ؤ/ء Row 4 toggles).
 * **Arabic PC Layout & Input:** added live keyboard rebinding on onStartInputView and immediately on any setting change, so all changes apply instantly without switching languages or restarting Gboard.
 
-## [4.7.5](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.7.4...v4.7.5) (2026-11-29)
+## [4.7.5](https://github.com/ksa402/Gboard-patches/compare/v4.7.4...v4.7.5) (2026-11-29)
 
 ### 🐛 Bug Fixes
 
 * **Arabic PC Layout & Input:** bound Hide language switch (globe) key directly to Gboard's native show_language_switch_key preference (via live qvt observer) and completely removed manual View.GONE hiding on the globe key — eliminating both the duplicate-setting conflict and the spacebar disappearance bug.
 
-## [4.7.4](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.7.3...v4.7.4) (2026-11-29)
+## [4.7.4](https://github.com/ksa402/Gboard-patches/compare/v4.7.3...v4.7.4) (2026-11-29)
 
 ### 🐛 Bug Fixes
 
 * **Arabic PC Layout & Input:** fixed Hide language switch (globe) key collapsing the spacebar cluster on SplittableLinearLayout layouts by syncing Gboard's native show_language_switch_key preference, avoiding weight = 0 / weightSum = -1 mutation on the bottom-row cluster, and explicitly keeping key_pos_space and its parent containers visible.
 
-## [4.7.3](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.7.2...v4.7.3) (2026-11-29)
+## [4.7.3](https://github.com/ksa402/Gboard-patches/compare/v4.7.2...v4.7.3) (2026-11-29)
 
 ### 🐛 Bug Fixes
 
 * **Arabic PC Layout & Input:** fixed spacebar disappearing when enabling Spacebar Swipe or Hide Globe Key by removing unnecessary SoftKeyDef mutation on key_pos_space (swipe is already handled natively in touch interception), restricting globe hiding strictly to globe view IDs, and protecting key_pos_space visibility on view rebind.
 
-## [4.7.2](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.7.1...v4.7.2) (2026-11-29)
+## [4.7.2](https://github.com/ksa402/Gboard-patches/compare/v4.7.1...v4.7.2) (2026-11-29)
 
 ### 🐛 Bug Fixes
 
 * **Arabic PC Layout & Input:** fixed ?123 / ؟٣٢١ so it **always** opens the 3-row large numpad (digit) regardless of whether you previously opened symbols or numpad (no longer relies on Gboard's last-opened sub-keyboard memory), while !؟# / !?# always opens symbols.
 
-## [4.7.1](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.7.0...v4.7.1) (2026-11-29)
+## [4.7.1](https://github.com/ksa402/Gboard-patches/compare/v4.7.0...v4.7.1) (2026-11-29)
 
 ### ✨ New Features & Architecture Upgrade
 
@@ -82,7 +82,7 @@
 * **Individual Row-4 Key Toggles in العربية PC:** لا, ئ, ؤ, and ء are enabled by default in العربية PC and can each be turned on or off individually in **Patches → Keyboard Layout → Arabic PC Layout & Input**.
 * **All General Enhancements Optional & OFF by Default (All Layouts):** spacebar language swipe, hide globe key, direct 3-row numpad (?123 / ؟٣٢١), and Arabic/English numeral style are all OFF by default and apply to any layout when enabled.
 
-## [4.7.0](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.6.5...v4.7.0) (2026-11-29)
+## [4.7.0](https://github.com/ksa402/Gboard-patches/compare/v4.6.5...v4.7.0) (2026-11-29)
 
 ### ✨ New Features & Architecture Upgrade
 
@@ -90,31 +90,31 @@
 * **Individual Row-4 Key Toggles in العربية PC:** لا, ئ, ؤ, and ء are enabled by default in العربية PC and can each be turned on or off individually in **Patches → Keyboard Layout → Arabic PC Layout & Input**.
 * **All General Enhancements Optional & OFF by Default (All Layouts):** spacebar language swipe, hide globe key, direct 3-row numpad (?123 / ؟٣٢١), and Arabic/English numeral style are all OFF by default and apply to any layout when enabled.
 
-## [4.6.5](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.6.4...v4.6.5) (2026-11-29)
+## [4.6.5](https://github.com/ksa402/Gboard-patches/compare/v4.6.4...v4.6.5) (2026-11-29)
 
 ### ✨ Refinement
 
 * **Arabic PC Layout & Input:** removed extra injected ئ and لا keys from Row 4 and centered Row 4 stock keys evenly across the full keyboard width.
 
-## [4.6.4](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.6.3...v4.6.4) (2026-11-29)
+## [4.6.4](https://github.com/ksa402/Gboard-patches/compare/v4.6.3...v4.6.4) (2026-11-29)
 
 ### 🐛 Bug Fixes
 
 * **Arabic PC Layout & Input:** fixed !؟# / !?# on the 3-row numpad so it always opens the symbols keyboard instead of being rewritten to digit (by excluding any label containing #, !, =, <, ~, \ and requiring the key to be the first child in its row).
 
-## [4.6.3](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.6.2...v4.6.3) (2026-11-29)
+## [4.6.3](https://github.com/ksa402/Gboard-patches/compare/v4.6.2...v4.6.3) (2026-11-29)
 
 ### 🐛 Bug Fixes
 
 * **Arabic PC Layout & Input:** fixed direct 3-row numpad (digit) switching on Arabic (؟٣٢١) and all other languages by rewriting any symbol-switch key except the numpad !?# / =\< symbols key.
 
-## [4.6.2](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.6.1...v4.6.2) (2026-11-29)
+## [4.6.2](https://github.com/ksa402/Gboard-patches/compare/v4.6.1...v4.6.2) (2026-11-29)
 
 ### 🐛 Bug Fixes
 
 * **Arabic PC Layout & Input:** fixed ?123 / ؟٣٢١ direct 3-row numpad (digit) switching by rewriting all non-long-press actions (including DOWN and PRESS) and preserving the exact original payload type (String or KeyboardType), while keeping !?# on the numpad pointing to symbol.
 
-## [4.6.1](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.6.0...v4.6.1) (2026-11-29)
+## [4.6.1](https://github.com/ksa402/Gboard-patches/compare/v4.6.0...v4.6.1) (2026-11-29)
 
 ### 🐛 Bug Fixes & Improvements
 
@@ -123,7 +123,7 @@
 * **Arabic PC Layout & Input:** fixed Row 4 alignment & missing ئ / لا keys (ئ ء ؤ ر لا ى ة و ز ظ ⌫) and reset weightSum so every row stretches cleanly across 100% width.
 * **Arabic PC Layout & Input:** fixed spacebar left/right horizontal swipe to reliably cancel Gboard cursor-glide and dispatch native SWITCH_TO_NEXT_LANGUAGE (-10011) to switch languages.
 
-## [4.6.0](https://github.com/Sohaib-alk/Gboard-patches/compare/v4.5.0...v4.6.0) (2026-11-29)
+## [4.6.0](https://github.com/ksa402/Gboard-patches/compare/v4.5.0...v4.6.0) (2026-11-29)
 
 ### ✨ New Features
 

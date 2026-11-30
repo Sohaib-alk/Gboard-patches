@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Sohaib-alk/Gboard-patches/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Sohaib-alk/Gboard-patches?display_name=tag&label=Release&style=for-the-badge"></a>
-  <a href="https://morphe.software/add-source?github=Sohaib-alk/Gboard-patches"><img alt="Add to Morphe" src="https://img.shields.io/badge/Morphe-Add%20Source-00A8FF?style=for-the-badge"></a>
-  <a href="https://github.com/Sohaib-alk/Gboard-patches/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/License-GPLv3-green?style=for-the-badge"></a>
+  <a href="https://github.com/ksa402/Gboard-patches/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ksa402/Gboard-patches?display_name=tag&label=Release&style=for-the-badge"></a>
+  <a href="https://morphe.software/add-source?github=ksa402/Gboard-patches"><img alt="Add to Morphe" src="https://img.shields.io/badge/Morphe-Add%20Source-00A8FF?style=for-the-badge"></a>
+  <a href="https://github.com/ksa402/Gboard-patches/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/License-GPLv3-green?style=for-the-badge"></a>
 </p>
 
 ---
@@ -20,10 +20,10 @@
 
 أضف هذا المستودع كمصدر (Source) في تطبيق **Morphe**:
 
-- **إضافة مباشرة بضغطة واحدة:** [Open in Morphe](https://morphe.software/add-source?github=Sohaib-alk/Gboard-patches)
+- **إضافة مباشرة بضغطة واحدة:** [Open in Morphe](https://morphe.software/add-source?github=ksa402/Gboard-patches)
 - **أو أضف الرابط يدوياً في Morphe:**
   ```
-  https://github.com/Sohaib-alk/Gboard-patches
+  https://github.com/ksa402/Gboard-patches
   ```
 - **إصدار Gboard المدعوم حالياً:** `18.5.4.993608717-release-arm64-v8a`
 
@@ -117,8 +117,8 @@ Row 4:         ئ   ء   ؤ   ر   لا  ى   ة   و   ز   ظ   ⌫
 
 Add this repository as a Morphe source:
 
-- [Open in Morphe](https://morphe.software/add-source?github=Sohaib-alk/Gboard-patches)
-- Or manually add `https://github.com/Sohaib-alk/Gboard-patches`
+- [Open in Morphe](https://morphe.software/add-source?github=ksa402/Gboard-patches)
+- Or manually add `https://github.com/ksa402/Gboard-patches`
 
 ---
 
